@@ -48,9 +48,13 @@ def photo(filename, label):
     (output / (filename + ".png")).write_bytes(adb("exec-out", "screencap", "-p", raw=True))
 
 
+adb("shell", "settings", "put", "global", "hide_error_dialogs", "1")
+adb("shell", "input", "keyevent", "KEYCODE_WAKEUP")
 adb("install", "-r", str(apk))
 adb("shell", "wm", "dismiss-keyguard")
-print(adb("shell", "am", "start", "-W", "-n", package + "/.BrowserActivity"))
+print(adb("shell", "am", "start", "-W", "-n", package + "/.BrowserActivity"), flush=True)
+# Clear any launcher ANR that began while the fresh emulator was booting.
+adb("shell", "am", "force-stop", "com.google.android.apps.nexuslauncher")
 time.sleep(2)
 photo("01-inicio", "Accesos rápidos")
 tap("Pestañas")
