@@ -2,11 +2,11 @@
 
 Navegador de iOne Spain Holding SL. El escritorio utiliza Electron y Android utiliza la vista web del sistema.
 
-[Descargas para Windows, macOS Apple Silicon, Debian y Android](https://github.com/joseteee05/One-Browser-CODE/tree/instaladores)
+[Descargas para Windows, macOS Apple Silicon, Debian y Android](https://github.com/joseteee05/One-Browser-CODE/releases/tag/v2026.0.30) · [Capturas](https://github.com/joseteee05/One-Browser-CODE/tree/instaladores/capturas)
 
 ## Escritorio
 
-`Ctrl+N` abre otra ventana en Windows y Linux. En macOS usa `⌘N`. Arrastra una pestaña fuera de su ventana o elige **Mover a una ventana nueva** en su menú contextual. La página conserva su sesión y el contenido ya cargado.
+`Ctrl+N` abre otra ventana en Windows y Linux. En macOS usa `⌘N`. Arrastra una pestaña fuera de su ventana o elige **Mover pestaña a otra ventana** en su menú contextual. La página conserva su sesión y el contenido ya cargado.
 
 El selector de perfiles permite editar el nombre y el color y abrir perfiles en procesos separados. Para borrar un perfil adicional, cierra sus ventanas y cámbiate a otro. El perfil principal conserva los datos de las versiones anteriores.
 

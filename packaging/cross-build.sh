@@ -28,7 +28,16 @@ for asset in "$runtime" SHASUMS256.txt; do
     mv "$work/$asset" "$cache/$asset"
   fi
 done
-(cd "$cache" && awk -v file="$runtime" '$2 == "*"file {print $1 "  " file}' SHASUMS256.txt | sha256sum --check)
+expected=$(awk -v file="$runtime" '$2 == "*"file {print $1}' "$cache/SHASUMS256.txt")
+if command -v sha256sum >/dev/null; then
+  actual=$(sha256sum "$cache/$runtime" | cut -d ' ' -f1)
+else
+  actual=$(shasum -a 256 "$cache/$runtime" | cut -d ' ' -f1)
+fi
+if [[ -z "$expected" || "$actual" != "$expected" ]]; then
+  printf 'La descarga de Electron no coincide con su SHA-256.\n' >&2
+  exit 1
+fi
 unzip -q "$cache/$runtime" -d "$work/runtime"
 node packaging/pack-app.cjs "$work/app.asar"
 
