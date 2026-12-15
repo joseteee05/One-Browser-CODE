@@ -99,7 +99,7 @@ public final class BrowserActivity extends Activity {
         getWindow().setStatusBarColor(paper);
         getWindow().setNavigationBarColor(paper);
         int lightBars = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
-        WindowInsetsController bars = getWindow().getInsetsController();
+        WindowInsetsController bars = getWindow().getDecorView().getWindowInsetsController();
         if (bars != null) bars.setSystemBarsAppearance(dark ? 0 : lightBars, lightBars);
         profilesSupported = WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE);
         profile = data.profile(profilesSupported ? data.preferences.getString("active", "default") : "default");

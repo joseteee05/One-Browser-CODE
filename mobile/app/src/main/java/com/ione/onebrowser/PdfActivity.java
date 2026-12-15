@@ -42,7 +42,7 @@ public final class PdfActivity extends Activity {
             return insets;
         });
         int lightBars = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
-        WindowInsetsController bars = getWindow().getInsetsController();
+        WindowInsetsController bars = getWindow().getDecorView().getWindowInsetsController();
         if (bars != null) bars.setSystemBarsAppearance(dark ? 0 : lightBars, lightBars);
         LinearLayout toolbar = new LinearLayout(this);
         toolbar.setGravity(Gravity.CENTER_VERTICAL);
