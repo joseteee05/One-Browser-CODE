@@ -1,0 +1,24 @@
+name: One Browser · Instaladores
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/publish.yml'
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: instaladores
+          lfs: true
+      - run: sha256sum --check SHA256SUMS.txt
+      - name: Publicar One Browser 2026.0.30
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release upload v2026.0.30 ./One-Browser-2026.0.30-* SHA256SUMS.txt --clobber
+          gh release edit v2026.0.30 --draft=false
