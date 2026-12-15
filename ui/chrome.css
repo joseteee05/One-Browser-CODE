@@ -208,8 +208,8 @@ body #window-chrome #tab-strip .tab::before { content: none; }
   body #window-chrome #toolbar { --toolbar-button: 30px; gap: 4px; padding-inline: 5px; }
 }
 
-/* Browser surfaces remain solid wherever AppKit does not render the toolbar. */
-:root[data-theme] body :is(.settings-page, .overview-page, .premium-page, #sidebar, #library,
+/* Keep opaque panels when glass is turned off. */
+:root[data-theme]:not([data-glass="true"]) body :is(.settings-page, .overview-page, .premium-page, #sidebar, #library,
   #panel, #panel[data-panel="profile"], #context-menu, .settings-tile, .settings-card,
   .settings-preview, .dashboard-card, .home-recent, .home-results, .one-search-page):not([hidden]) {
   background: var(--chrome-surface);

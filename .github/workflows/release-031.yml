@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - '.github/workflows/release-031.yml'
+      - 'ui/chrome.css'
 permissions:
   contents: read
 jobs:
@@ -117,7 +118,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          gh api "repos/$GITHUB_REPOSITORY/releases" --jq '.[] | select(.tag_name == "v2026.0.31") | .assets[] | [.digest, .name] | @tsv' |
+          gh api "repos/$GITHUB_REPOSITORY/releases" --jq '.[] | select(.tag_name == "v2026.0.31") | .assets[] | select(.name != "SHA256SUMS.txt") | [.digest, .name] | @tsv' |
             awk 'NF == 2 && $1 ~ /^sha256:/ {sub(/^sha256:/, "", $1); print $1 "  " $2}' > SHA256SUMS.txt
           test "$(wc -l < SHA256SUMS.txt)" -eq 4
           gh release upload v2026.0.31 SHA256SUMS.txt --clobber
