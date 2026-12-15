@@ -201,6 +201,14 @@ function applyGlass(settings) {
   const root = document.documentElement
   const motionWasReduced = root.dataset.reduceMotion
   root.dataset.uiSize = settings.uiSize
+  root.dataset.glass = settings.liquidGlass && !state.reduceTransparency && root.dataset.theme !== 'contrast'
+  root.dataset.glassTint = settings.glassTint
+  root.dataset.glassCorners = settings.glassCorners
+  root.dataset.shine = settings.glassShine
+  root.style.setProperty('--glass-opacity', settings.glassOpacity + '%')
+  root.style.setProperty('--glass-blur', settings.glassBlur + 'px')
+  root.style.setProperty('--glass-saturation', settings.glassSaturation + '%')
+  root.style.setProperty('--glass-refraction', settings.glassRefraction / 100)
   root.dataset.reduceMotion = settings.reducedMotion
   root.dataset.motionStyle = settings.motionStyle
   root.dataset.toolbarStyle = settings.toolbarStyle
@@ -670,7 +678,7 @@ function renderHome() {
       '<button type="button" class="shortcut-edit" data-action="shortcut-toggle">' +
       icon(editShortcuts ? 'check' : 'settings') + (editShortcuts ? 'Listo' : 'Editar') + '</button>' + customize + '</div></div>' +
       shortcutForm() + '<div class="shortcuts-grid">' + displayed.map(shortcutTile).join('') + '</div></section>') +
-    (!privateMode && settings.homeLayout !== 'minimal' ? homeRecent() : '') +
+    (!privateMode && state.history.length && settings.homeLayout !== 'minimal' ? homeRecent() : '') +
     (!privateMode && settings.showHomeWidgets ? premiumHomeWidgets() : '') + '</div></section>'
 }
 
@@ -903,7 +911,8 @@ function settingsContent() {
   if (!sections && !browserSetting) return '<p class="empty settings-empty">No hay ajustes que coincidan con la búsqueda.</p>'
   if (!query && settingsGroup === 'appearance') {
     const fields = prefsUI.preferenceFields
-    const material = state.material === 'mac-liquid' ? 'Liquid Glass nativo de macOS' : 'Superficies sólidas'
+    const material = state.material === 'mac-liquid' ? 'Barra con Liquid Glass nativo de macOS' :
+      document.documentElement.dataset.glass === 'true' ? 'Cristal translúcido' : 'Superficies sólidas'
     const presets = Object.entries(prefsUI.appearancePresets)
     const themes = [['light', 'Claro', 'weather'], ['dark', 'Negro', 'lens'], ['system', 'Automático', 'window'], ['contrast', 'Contraste', 'shield']]
     const accents = '<div class="accent-palette" role="group" aria-label="Color de acento">' +
@@ -916,7 +925,8 @@ function settingsContent() {
       }).join('') + '</div><p class="accent-name">' + esc(oneCatalog.accentFor(state.settings.accent)[1]) + '</p>'
     return '<div class="appearance-columns"><div class="settings-tiles">' +
       settingTile('Modo de tema', 'weather', '', switcher('Tema', 'appearance-theme', themes, state.settings.theme)) +
-      settingTile('Material de la interfaz', 'layers', material, '') +
+      settingTile('Material de la interfaz', 'layers', material,
+        preferenceControl(fields.liquidGlass) + preferenceControl(fields.glassOpacity) + preferenceControl(fields.glassBlur)) +
       settingTile('Movimiento y animaciones', 'play', '', preferenceControl(fields.motionStyle) + preferenceControl(fields.reducedMotion)) +
       settingTile('Color de acento', 'edit', '', accents) +
       settingTile('Diseño de la página de inicio', 'home', '', styleCards(fields.homeLayout.choices, 'home-layout-choice',
@@ -928,7 +938,8 @@ function settingsContent() {
       '><summary>Ajustes avanzados y temas</summary>' +
       styleCards(presets.map(([key, preset]) => [key, preset.label, preset.values.homeMood]), 'appearance-preset',
         key => Object.entries(prefsUI.appearancePresets[key].values).every(([setting, value]) => state.settings[setting] === value), 'wallpaper-gallery') +
-      preferenceControl(fields.uiSize) + '</details></div>' + appearancePreview() + '</div>'
+      ['uiSize', 'glassTint', 'glassSaturation', 'glassRefraction', 'glassShine', 'glassCorners']
+        .map(key => preferenceControl(fields[key])).join('') + '</details></div>' + appearancePreview() + '</div>'
   }
   if (!query && settingsGroup === 'general') {
     const fields = prefsUI.preferenceFields

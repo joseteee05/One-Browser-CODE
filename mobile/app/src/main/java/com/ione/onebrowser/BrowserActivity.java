@@ -49,12 +49,12 @@ import java.util.Date;
 import java.util.Locale;
 
 public final class BrowserActivity extends Activity {
-    private static final int PAPER = 0xff111916;
-    private static final int SURFACE = 0xff202f29;
-    private static final int BORDER = 0xff364940;
-    private static final int WHITE = 0xffedf5ef;
-    private static final int DIM = 0xffa1b7aa;
-    private static final int ACCENT = 0xffd5baff;
+    private static final int PAPER = 0xff0a1626;
+    private static final int SURFACE = 0xff213850;
+    private static final int BORDER = 0xff58748d;
+    private static final int WHITE = 0xfff0f7ff;
+    private static final int DIM = 0xffbdcee3;
+    private static final int ACCENT = 0xffcafa75;
     private static final int TAB_LIMIT = 24;
     private static final String[] SHORTCUTS = {"YouTube", "Instagram", "TikTok", "Spotify", "Gmail", "Drive", "X", "Wikipedia"};
     private static final int[] ICONS = {R.drawable.site_youtube, R.drawable.site_instagram, R.drawable.site_tiktok,
@@ -131,7 +131,12 @@ public final class BrowserActivity extends Activity {
 
     private GradientDrawable surface(int color, int radius, int stroke) {
         GradientDrawable shape = new GradientDrawable();
-        shape.setColor(color);
+        if (color == SURFACE) {
+            shape.setOrientation(GradientDrawable.Orientation.TL_BR);
+            shape.setColors(new int[]{0xff3d6282, 0xff172c44, 0xff21425e});
+        } else {
+            shape.setColor(color);
+        }
         shape.setCornerRadius(dp(radius));
         if (stroke != 0) shape.setStroke(dp(1), stroke);
         return shape;
@@ -353,7 +358,7 @@ public final class BrowserActivity extends Activity {
         landscape.setScaleType(ImageView.ScaleType.CENTER_CROP);
         hero.addView(landscape, new FrameLayout.LayoutParams(-1, -1));
         GradientDrawable shade = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
-            new int[]{0xad152726, 0xe516201d});
+            new int[]{0x4b102c49, 0xbd06192e});
         LinearLayout copy = column();
         copy.setBackground(shade);
         copy.setGravity(Gravity.CENTER);
@@ -664,7 +669,7 @@ public final class BrowserActivity extends Activity {
     }
 
     private void showSettings() {
-        LinearLayout page = page("settings", "Ajustes", "One Browser · 2026.0.30");
+        LinearLayout page = page("settings", "Ajustes", "One Browser · " + getPackageInfoVersion());
         RoleManager roles = getSystemService(RoleManager.class);
         if (roles.isRoleAvailable(RoleManager.ROLE_BROWSER)) {
             boolean current = roles.isRoleHeld(RoleManager.ROLE_BROWSER);
@@ -683,6 +688,14 @@ public final class BrowserActivity extends Activity {
         TextView company = label("iOne Spain Holding SL", 14, DIM, false);
         company.setPadding(0, dp(18), 0, 0);
         page.addView(company);
+    }
+
+    private String getPackageInfoVersion() {
+        try {
+            return getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+        } catch (android.content.pm.PackageManager.NameNotFoundException impossible) {
+            throw new IllegalStateException(impossible);
+        }
     }
 
     private String initial(String name) { return name.substring(0, 1).toUpperCase(Locale.ROOT); }

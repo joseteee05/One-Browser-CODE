@@ -1,7 +1,7 @@
 'use strict'
 
 const assert = require('node:assert/strict')
-const { spawn } = require('node:child_process')
+const { execFileSync, spawn } = require('node:child_process')
 const fs = require('node:fs/promises')
 const http = require('node:http')
 const net = require('node:net')
@@ -139,6 +139,12 @@ async function main() {
     const newShell = await attach(second)
     await until(() => newShell.eval('!!document.querySelector("#home-query")'), 'Inicio de la segunda ventana')
     assert.equal(await newShell.eval('innerWidth'), width)
+    assert.equal(await shell.eval(rect), JSON.stringify(original))
+    assert.equal(await shell.eval(home), JSON.stringify(search))
+    if (platform === 'linux' && process.env.ONE_CAPTURE_WINDOWS === '1') {
+      await delay(350)
+      execFileSync('import', ['-window', 'root', path.join(output, '02-ventanas.png')])
+    }
     const next = JSON.parse(await newShell.eval(rect))
     assert.ok(Math.abs(next.x - original.x) <= 1 && Math.abs(next.width - original.width) <= 1)
     const nextSearch = JSON.parse(await newShell.eval(home))
@@ -157,7 +163,7 @@ async function main() {
     await action(shell, 'new-tab')
     await action(shell, 'new-tab')
     await action(shell, 'overview')
-    await capture(shell, '02-pestanas')
+    if (!(platform === 'linux' && process.env.ONE_CAPTURE_WINDOWS === '1')) await capture(shell, '02-pestanas')
     await action(shell, 'overview')
 
     const isolatedList = await launch(secondary)

@@ -254,6 +254,7 @@ function state(ctx) {
     assistant: !privateData && store.assistant ? { endpoint: store.assistant.endpoint, model: store.assistant.model } : null,
     focus: ctx.focus || null, focusRules: privateData ? [] : store.focusRules,
     defaultBrowser: ctx.defaultBrowser, screen: ctx.platform, material: ctx.material || 'solid',
+    reduceTransparency: nativeTheme.prefersReducedTransparency,
     version: app.getVersion(), chromium: process.versions.chrome, publisher,
     releasesOpened: privateData ? {} : store.releasesOpened
   }
@@ -2528,8 +2529,8 @@ function windowControls() {
 
 function updateWindowMaterial(ctx) {
   const win = ctx.win
-  const { theme, density, toolbarStyle } = store.settings
-  const enabled = Boolean(macGlass) && toolbarStyle === 'floating' &&
+  const { theme, density, toolbarStyle, liquidGlass } = store.settings
+  const enabled = Boolean(macGlass) && liquidGlass && toolbarStyle === 'floating' &&
     theme !== 'contrast' && !nativeTheme.prefersReducedTransparency
   const dark = ctx.private || theme !== 'light' && (theme !== 'system' || nativeTheme.shouldUseDarkColors)
   const fill = theme === 'contrast' ? '#000000' : dark ? '#000000' : '#f2f2f5'

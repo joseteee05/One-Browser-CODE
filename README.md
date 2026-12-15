@@ -2,7 +2,9 @@
 
 Navegador de iOne Spain Holding SL. El escritorio utiliza Electron y Android utiliza la vista web del sistema.
 
-[Descargas para Windows, macOS Apple Silicon, Debian y Android](https://github.com/joseteee05/One-Browser-CODE/releases/tag/v2026.0.30) · [Capturas](https://github.com/joseteee05/One-Browser-CODE/tree/instaladores/capturas)
+[Descargas de One Browser](https://github.com/joseteee05/One-Browser-CODE/releases) · [Capturas](https://github.com/joseteee05/One-Browser-CODE/tree/instaladores/capturas)
+
+El escritorio se desarrolla a partir del `app.asar` recuperado del paquete 2026.0.29 facilitado por el propietario del proyecto. Su SHA-256 es `53578fd04d826bda9c010b1e75411a1462589df7f08c3cd4b6ab4cbf918ef797`.
 
 ## Escritorio
 

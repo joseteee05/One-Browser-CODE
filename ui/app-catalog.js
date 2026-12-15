@@ -28,6 +28,9 @@
   const shortcutRasterIcons = ['gmail', 'drive', 'tiktok']
 
   const releases = [
+    ['2026.0.31', ['La interfaz original de 2026.0.29 incorpora cristal translúcido en las barras, paneles y accesos.',
+      'Ajustes de opacidad, desenfoque y brillo para las superficies de escritorio.',
+      'El DMG se crea y se comprueba directamente en macOS.']],
     ['2026.0.30', ['Inicio, barra y paneles renovados con una nueva paleta.',
       'Ventanas independientes con la barra de direcciones centrada y opción de separar pestañas.',
       'Perfiles locales con ventanas, cookies y datos separados. Puedes crearlos, editarlos y eliminar perfiles adicionales.']],
