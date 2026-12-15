@@ -392,14 +392,14 @@ public final class BrowserActivity extends Activity {
         headingParams.bottomMargin = dp(15);
         featureCopy.addView(featureHeader, headingParams);
 
-        TextView title = label(canResume ? latest.optString("title", recentUrl) : "Entre fiordos", 26, WHITE, true);
-        title.setMaxLines(2);
-        title.setEllipsize(TextUtils.TruncateAt.END);
-        featureCopy.addView(title);
+        TextView featureTitle = label(canResume ? latest.optString("title", recentUrl) : "Entre fiordos", 26, WHITE, true);
+        featureTitle.setMaxLines(2);
+        featureTitle.setEllipsize(TextUtils.TruncateAt.END);
+        featureCopy.addView(featureTitle);
         TextView description = label(canResume ? "Continuar navegando  →" : "Descubre el fiordo de Lyse  →", 14, ACCENT, true);
         featureCopy.addView(description);
         feature.setOnClickListener(view -> open(canResume ? recentUrl : "https://es.wikipedia.org/wiki/Lysefjord", false));
-        feature.setContentDescription(title.getText() + ". " + description.getText());
+        feature.setContentDescription(featureTitle.getText() + ". " + description.getText());
         addCard(page, feature, 176);
 
         TextView quickTitle = label("Accesos rápidos", 17, WHITE, true);
