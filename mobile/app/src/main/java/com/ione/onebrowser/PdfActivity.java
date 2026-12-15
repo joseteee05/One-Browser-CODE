@@ -7,6 +7,8 @@ import android.graphics.pdf.PdfRenderer;
 import android.os.Bundle;
 import android.os.ParcelFileDescriptor;
 import android.view.Gravity;
+import android.view.WindowInsets;
+import android.view.WindowInsetsController;
 import android.widget.Button;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -28,10 +30,20 @@ public final class PdfActivity extends Activity {
     private int pages;
 
     @Override public void onCreate(Bundle state) {
+        boolean dark = new MobileData(this).usesDarkTheme(getResources().getConfiguration());
+        setTheme(dark ? R.style.OneTheme : R.style.OneLightTheme);
         super.onCreate(state);
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundColor(0xff141e19);
+        root.setBackgroundColor(dark ? 0xff0a0a0a : Color.WHITE);
+        root.setOnApplyWindowInsetsListener((view, insets) -> {
+            android.graphics.Insets bars = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
+            view.setPadding(bars.left, bars.top, bars.right, bars.bottom);
+            return insets;
+        });
+        int lightBars = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+        WindowInsetsController bars = getWindow().getInsetsController();
+        if (bars != null) bars.setSystemBarsAppearance(dark ? 0 : lightBars, lightBars);
         LinearLayout toolbar = new LinearLayout(this);
         toolbar.setGravity(Gravity.CENTER_VERTICAL);
         Button close = new Button(this);
@@ -59,6 +71,7 @@ public final class PdfActivity extends Activity {
         scroll.addView(image);
         root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
         setContentView(root);
+        root.requestApplyInsets();
         previous.setEnabled(false);
         next.setEnabled(false);
         worker.execute(() -> {

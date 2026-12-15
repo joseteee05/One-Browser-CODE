@@ -1,0 +1,123 @@
+"""Install the APK, browse a local fixture and capture the five Android views."""
+from contextlib import contextmanager
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+import re
+import subprocess
+import sys
+import threading
+import time
+from xml.etree import ElementTree
+
+output = Path(sys.argv[2])
+output.mkdir(parents=True, exist_ok=True)
+package = "com.ione.onebrowser"
+
+
+def adb(*args, raw=False):
+    return subprocess.check_output(["adb", *args], text=not raw, timeout=30)
+
+
+class Page(BaseHTTPRequestHandler):
+    def do_GET(self):
+        if self.path == "/download":
+            self.send_response(200)
+            self.send_header("Content-Type", "application/octet-stream")
+            self.send_header("Content-Disposition", 'attachment; filename="cuaderno.txt"')
+            self.end_headers()
+            self.wfile.write(b"One Browser 2026.0.32\n")
+            return
+
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.end_headers()
+        self.wfile.write(b"""<!doctype html><html lang="es"><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cuaderno abierto</title>
+<style>body{background:#f8f6f1;color:#262420;margin:0;font:18px/1.6 system-ui}
+main{max-width:37rem;margin:auto;padding:3rem 1.5rem} h1{font:700 3rem/1.05 Georgia,serif;}
+p{margin:1rem 0 2rem} a{color:inherit;text-underline-offset:.25em}</style>
+<main><h1>Cuaderno abierto</h1>
+<p>Una libreta de viaje. Guarda ideas, anota lugares y descarga una copia para leerla m&aacute;s tarde.</p>
+<a href="/download">Descargar cuaderno</a></main></html>""")
+
+
+@contextmanager
+def local_page():
+    with ThreadingHTTPServer(("127.0.0.1", 0), Page) as server:
+        worker = threading.Thread(target=server.serve_forever, daemon=True)
+        worker.start()
+        port = server.server_port
+        adb("reverse", f"tcp:{port}", f"tcp:{port}")
+        try:
+            yield f"http://127.0.0.1:{port}/"
+        finally:
+            adb("reverse", "--remove", f"tcp:{port}")
+            server.shutdown()
+            worker.join()
+
+
+def locate(title):
+    destination = "/data/local/tmp/one-layout.xml"
+    for _ in range(10):
+        adb("shell", "rm", "-f", destination)
+        result = adb("shell", "uiautomator", "dump", destination)
+        if "dumped" not in result:
+            time.sleep(0.5)
+            continue
+        tree = ElementTree.fromstring(adb("shell", "cat", destination))
+        for node in tree.iter("node"):
+            if title in (node.get("text"), node.get("content-desc")):
+                bounds = list(map(int, re.findall(r"\d+", node.get("bounds", ""))))
+                if len(bounds) == 4 and bounds[0] < bounds[2] and bounds[1] < bounds[3]:
+                    return str((bounds[0] + bounds[2]) // 2), str((bounds[1] + bounds[3]) // 2)
+        time.sleep(0.5)
+    print(adb("logcat", "-d", "-s", "AndroidRuntime:E")[-3000:])
+    raise RuntimeError(f"No se encontró {title!r}")
+
+
+def tap(title):
+    adb("shell", "input", "tap", *locate(title))
+
+
+def photo(filename, label):
+    locate(label)
+    time.sleep(0.3)
+    (output / (filename + ".png")).write_bytes(adb("exec-out", "screencap", "-p", raw=True))
+
+
+adb("shell", "settings", "put", "global", "hide_error_dialogs", "1")
+adb("shell", "input", "keyevent", "KEYCODE_WAKEUP")
+if len(sys.argv) > 3:
+    adb("install", "-r", sys.argv[3])
+adb("install", "-r", sys.argv[1])
+adb("shell", "cmd", "uimode", "night", "no")
+adb("shell", "wm", "dismiss-keyguard")
+print(adb("shell", "am", "start", "-W", "-n", package + "/.BrowserActivity"), flush=True)
+adb("shell", "am", "force-stop", "com.google.android.apps.nexuslauncher")
+photo("01-inicio-blanco", "Accesos rápidos")
+
+with local_page() as address:
+    tap("Dirección o búsqueda")
+    adb("shell", "input", "text", address)
+    adb("shell", "input", "keyevent", "KEYCODE_ENTER")
+    photo("02-navegacion", "Descargar cuaderno")
+    tap("Descargar cuaderno")
+    time.sleep(2.0)
+    tap("Menú")
+    tap("Descargas")
+    tap("Actualizar")
+    locate("cuaderno.txt · Completada")
+    tap("Menú")
+    tap("Nueva pestaña")
+    tap("Pestañas")
+    locate("Abrir Cuaderno abierto")
+    photo("03-pestanas", "Nueva pestaña")
+    tap("Menú")
+    tap("Ajustes")
+    tap("Apariencia")
+    photo("04-apariencia", "Negro")
+    tap("Negro")
+    locate("Apariencia · Negro")
+    tap("Inicio")
+    photo("05-inicio-negro", "Accesos rápidos")

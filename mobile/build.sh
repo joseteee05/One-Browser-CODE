@@ -11,8 +11,8 @@ mkdir -p "$cache" "${ONE_OUTPUT_DIR:-"$project/dist"}"
 cache=$(cd "$cache" && pwd)
 output=$(cd "${ONE_OUTPUT_DIR:-"$project/dist"}" && pwd)
 src="$project/mobile/app/src/main"
-version=$(node -p 'require("./package.json").version')
-version_code=$(node -p 'const [year, minor, fix] = require("./package.json").version.split(".").map(Number); year * 10000 + minor * 100 + fix')
+version=$(<mobile/version.txt)
+version_code=$(node -p 'const [year, minor, fix] = process.argv[1].split(".").map(Number); year * 10000 + minor * 100 + fix' "$version")
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
 mkdir "$work/classes" "$work/dex"

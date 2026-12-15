@@ -2,6 +2,7 @@ package com.ione.onebrowser;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.content.res.Configuration;
 
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -16,6 +17,16 @@ final class MobileData {
 
     MobileData(Context context) {
         preferences = context.getSharedPreferences("one-browser", Context.MODE_PRIVATE);
+    }
+
+    int themeChoice() {
+        return Math.max(0, Math.min(2, preferences.getInt("theme", 0)));
+    }
+
+    boolean usesDarkTheme(Configuration configuration) {
+        int choice = themeChoice();
+        return choice == 2 || (choice == 0 &&
+            (configuration.uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES);
     }
 
     static final class Profile {
