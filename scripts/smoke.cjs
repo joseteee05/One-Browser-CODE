@@ -166,6 +166,7 @@ async function main() {
     await until(() => isolated.eval('!!document.querySelector("#home-query")'), 'Inicio del perfil Trabajo')
     await action(isolated, 'navigate', site + '/nota')
     const isolatedPage = await attach(await until(async () => (await isolatedList()).find(item => item.url === site + '/nota'), 'página del segundo perfil'))
+    await until(() => isolatedPage.eval("!!document.querySelector('#note')"), 'formulario del segundo perfil')
     assert.equal(await isolatedPage.eval('document.cookie.includes("one_profile_test=")'), false)
     const renamed = await action(shell, 'profiles-rename', { id: secondary, name: 'Estudio', color: 'teal' })
     assert.equal(renamed.message, 'Perfil actualizado.')
