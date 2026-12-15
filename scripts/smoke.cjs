@@ -1,0 +1,196 @@
+'use strict'
+
+const assert = require('node:assert/strict')
+const { spawn } = require('node:child_process')
+const fs = require('node:fs/promises')
+const http = require('node:http')
+const net = require('node:net')
+const os = require('node:os')
+const path = require('node:path')
+const { setTimeout: delay } = require('node:timers/promises')
+
+const platform = process.platform
+const project = path.resolve(__dirname, '..')
+const executable = process.env.ONE_ELECTRON || require('electron')
+const output = path.resolve(process.env.ONE_PHOTOS || path.join(project, 'dist', 'capturas-' + platform))
+const secondary = '2b52f65e-1ae1-4d01-a8aa-ea6c587a3b15'
+
+async function listen(server) {
+  await new Promise((resolve, reject) => {
+    server.once('error', reject)
+    server.listen(0, '127.0.0.1', resolve)
+  })
+  return server.address().port
+}
+
+async function until(get, name) {
+  let last
+  for (let attempt = 0; attempt < 95; attempt++) {
+    try {
+      last = await get()
+      if (last) return last
+    } catch (error) { last = error.message }
+    await delay(165)
+  }
+  throw Error('Tiempo agotado esperando ' + name + ' (' + String(last) + ')')
+}
+
+async function connect(target) {
+  const socket = new WebSocket(target.webSocketDebuggerUrl)
+  await new Promise((resolve, reject) => {
+    socket.onopen = resolve
+    socket.onerror = () => reject(Error('CDP WebSocket unavailable'))
+  })
+  let index = 0
+  const queue = new Map()
+  socket.addEventListener('message', event => {
+    const response = JSON.parse(event.data)
+    queue.get(response.id)?.(response)
+  })
+  async function send(method, params = {}) {
+    const id = ++index
+    const response = await Promise.race([
+      new Promise(resolve => {
+        queue.set(id, resolve)
+        socket.send(JSON.stringify({ id, method, params }))
+      }),
+      delay(9000, undefined, { ref: false }).then(() => { throw Error('CDP timeout ' + method) })
+    ]).finally(() => queue.delete(id))
+    if (response.error) throw Error(response.error.message)
+    return response.result
+  }
+  return {
+    close: () => socket.close(),
+    send,
+    async eval(expression) {
+      const result = await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true })
+      if (result.exceptionDetails) throw Error(result.exceptionDetails.exception?.description || expression)
+      return result.result.value
+    }
+  }
+}
+
+async function main() {
+  const profile = await fs.mkdtemp(path.join(os.tmpdir(), 'one-smoke-'))
+  await fs.mkdir(output, { recursive: true })
+  const fixture = http.createServer((request, response) => {
+    response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' })
+    response.end('<!doctype html><title>Cuaderno de viaje</title><h1>Cuaderno de viaje</h1><label>Nota <input id="note"></label>')
+  })
+  const site = 'http://127.0.0.1:' + await listen(fixture)
+  const children = []
+  const sockets = []
+  const attach = async target => {
+    const client = await connect(target)
+    sockets.push(client)
+    return client
+  }
+  async function launch(id) {
+    const reservation = net.createServer()
+    const port = await listen(reservation)
+    await new Promise(resolve => reservation.close(resolve))
+    const args = ['--remote-debugging-port=' + port, '--user-data-dir=' + profile, '--one-profile=' + id]
+    if (process.env.ONE_NO_SANDBOX === '1') args.push('--no-sandbox')
+    if (process.env.ONE_PACKAGED !== '1') args.push(project)
+    const processHandle = spawn(executable, args, { stdio: ['ignore', 'ignore', 'pipe'] })
+    children.push(processHandle)
+    processHandle.stderr.on('data', chunk => {
+      if (/uncaught|javascript error|failed to load|not found/i.test(chunk)) process.stderr.write(chunk)
+    })
+    let startError
+    processHandle.once('error', error => { startError = error })
+    return async () => {
+      if (startError) throw startError
+      const result = await fetch('http://127.0.0.1:' + port + '/json/list', { signal: AbortSignal.timeout(1000) })
+      return result.json()
+    }
+  }
+
+  const isShell = item => /\/ui\/index\.html$/.test(item.url)
+  const action = (client, name, data) => client.eval('window.one.action(' + JSON.stringify(name) + ',' + (JSON.stringify(data) || 'null') + ')')
+  async function capture(client, name) {
+    if (process.env.ONE_PREVIEW) {
+      await client.eval('document.body.dataset.platform = ' + JSON.stringify(process.env.ONE_PREVIEW))
+    }
+    await delay(330)
+    const shot = await client.send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false, fromSurface: true })
+    await fs.writeFile(path.join(output, name + '.png'), Buffer.from(shot.data, 'base64'))
+  }
+
+  try {
+    await fs.writeFile(path.join(profile, 'local-profiles.json'), JSON.stringify({ current: 'default', items: [
+      { id: 'default', name: 'Personal', color: 'violet' },
+      { id: secondary, name: 'Trabajo', color: 'teal' }
+    ] }))
+    const list = await launch('default')
+    const first = await until(async () => (await list()).find(isShell), 'Inicio')
+    const shell = await attach(first)
+    await until(() => shell.eval('!!document.querySelector("#home-query")'), 'contenido de Inicio')
+    const width = await shell.eval('innerWidth')
+    const rect = "JSON.stringify(document.querySelector('#location').getBoundingClientRect().toJSON())"
+    const home = "JSON.stringify(document.querySelector('.home-search').getBoundingClientRect().toJSON())"
+    const original = JSON.parse(await shell.eval(rect))
+    const search = JSON.parse(await shell.eval(home))
+    assert.equal(await shell.eval('document.querySelectorAll(".shortcuts-grid > *").length'), 8)
+    await capture(shell, '01-inicio')
+
+    await action(shell, 'new-window')
+    const second = await until(async () => (await list()).find(item => item.id !== first.id && isShell(item)), 'ventana independiente')
+    const newShell = await attach(second)
+    await until(() => newShell.eval('!!document.querySelector("#home-query")'), 'Inicio de la segunda ventana')
+    assert.equal(await newShell.eval('innerWidth'), width)
+    const next = JSON.parse(await newShell.eval(rect))
+    assert.ok(Math.abs(next.x - original.x) <= 1 && Math.abs(next.width - original.width) <= 1)
+    const nextSearch = JSON.parse(await newShell.eval(home))
+    assert.ok(Math.abs(nextSearch.x - search.x) <= 1 && Math.abs(nextSearch.y - search.y) <= 1)
+    await action(newShell, 'navigate', site + '/nota')
+    const page = await until(async () => (await list()).find(item => item.url === site + '/nota'), 'pestaña de prueba')
+    const content = await attach(page)
+    await until(() => content.eval("!!document.querySelector('#note')"), 'formulario de prueba')
+    await content.eval("document.querySelector('#note').value = 'Nota conservada'; document.cookie = 'one_profile_test=personal; Path=/'")
+    const tabId = await newShell.eval('state.active')
+    assert.ok(tabId)
+    await action(newShell, 'detach-tab', tabId)
+    await until(async () => (await list()).filter(isShell).length === 3, 'pestaña extraída a una tercera ventana')
+    assert.equal(await content.eval("document.querySelector('#note').value"), 'Nota conservada')
+
+    await action(shell, 'new-tab')
+    await action(shell, 'new-tab')
+    await action(shell, 'overview')
+    await capture(shell, '02-pestanas')
+    await action(shell, 'overview')
+
+    const isolatedList = await launch(secondary)
+    const isolatedTarget = await until(async () => (await isolatedList()).find(isShell), 'perfil Trabajo')
+    const isolated = await attach(isolatedTarget)
+    await until(() => isolated.eval('!!document.querySelector("#home-query")'), 'Inicio del perfil Trabajo')
+    await action(isolated, 'navigate', site + '/nota')
+    const isolatedPage = await attach(await until(async () => (await isolatedList()).find(item => item.url === site + '/nota'), 'página del segundo perfil'))
+    assert.equal(await isolatedPage.eval('document.cookie.includes("one_profile_test=")'), false)
+    const renamed = await action(shell, 'profiles-rename', { id: secondary, name: 'Estudio', color: 'teal' })
+    assert.equal(renamed.message, 'Perfil actualizado.')
+    await action(shell, 'panel', 'profile')
+    await until(() => shell.eval('document.querySelector("#panel").textContent.includes("Estudio")'), 'panel de perfiles')
+    await capture(shell, '03-perfiles')
+    await action(shell, 'panel', 'profile')
+
+    await action(shell, 'route', 'downloads')
+    await capture(shell, '04-descargas')
+    await action(shell, 'route', 'settings')
+    await capture(shell, '05-ajustes')
+    console.log(platform + ': dos ventanas con las mismas barras, pestaña extraída sin perder datos y cookies aisladas.')
+  } finally {
+    for (const socket of sockets) socket.close()
+    await Promise.all(children.map(child => new Promise(resolve => {
+      if (child.exitCode != null || child.signalCode != null) return resolve()
+      child.once('close', resolve)
+      child.kill()
+      setTimeout(resolve, 3000).unref()
+    })))
+    fixture.closeAllConnections()
+    fixture.close()
+    await fs.rm(profile, { recursive: true, force: true, maxRetries: 3 }).catch(() => {})
+  }
+}
+
+main().catch(error => { console.error(error); process.exitCode = 1 })
