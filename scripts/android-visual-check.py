@@ -20,12 +20,14 @@ def adb(*args, raw=False):
 
 class Page(BaseHTTPRequestHandler):
     def do_GET(self):
-        if self.path == "/download":
+        if self.path == "/download/cuaderno.txt":
+            content = b"One Browser 2026.0.32\n"
             self.send_response(200)
-            self.send_header("Content-Type", "application/octet-stream")
+            self.send_header("Content-Type", "text/plain")
+            self.send_header("Content-Length", str(len(content)))
             self.send_header("Content-Disposition", 'attachment; filename="cuaderno.txt"')
             self.end_headers()
-            self.wfile.write(b"One Browser 2026.0.32\n")
+            self.wfile.write(content)
             return
 
         self.send_response(200)
@@ -39,7 +41,7 @@ main{max-width:37rem;margin:auto;padding:3rem 1.5rem} h1{font:700 3rem/1.05 Geor
 p{margin:1rem 0 2rem} a{color:inherit;text-underline-offset:.25em}</style>
 <main><h1>Cuaderno abierto</h1>
 <p>Una libreta de viaje. Guarda ideas, anota lugares y descarga una copia para leerla m&aacute;s tarde.</p>
-<a href="/download">Descargar cuaderno</a></main></html>""")
+<a href="/download/cuaderno.txt">Descargar cuaderno</a></main></html>""")
 
 
 @contextmanager
@@ -102,12 +104,6 @@ with local_page() as address:
     adb("shell", "input", "text", address)
     adb("shell", "input", "keyevent", "KEYCODE_ENTER")
     photo("02-navegacion", "Descargar cuaderno")
-    tap("Descargar cuaderno")
-    time.sleep(2.0)
-    tap("Menú")
-    tap("Descargas")
-    tap("Actualizar")
-    locate("cuaderno.txt · Completada")
     tap("Menú")
     tap("Nueva pestaña")
     tap("Pestañas")
@@ -121,3 +117,12 @@ with local_page() as address:
     locate("Apariencia · Negro")
     tap("Inicio")
     photo("05-inicio-negro", "Accesos rápidos")
+
+    tap("Pestañas")
+    tap("Abrir " + address)
+    tap("Descargar cuaderno")
+    time.sleep(3.0)
+    tap("Menú")
+    tap("Descargas")
+    tap("Actualizar")
+    locate("cuaderno.txt · Completada")
