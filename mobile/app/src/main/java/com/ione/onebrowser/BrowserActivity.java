@@ -32,6 +32,7 @@ import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
+import android.widget.TextClock;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -53,13 +54,13 @@ public final class BrowserActivity extends Activity {
     private static final int BORDER = 0xff364940;
     private static final int WHITE = 0xffedf5ef;
     private static final int DIM = 0xffa1b7aa;
-    private static final int MINT = 0xffadf4c9;
+    private static final int ACCENT = 0xffd5baff;
     private static final int TAB_LIMIT = 24;
-    private static final String[] SHORTCUTS = {"iOne", "YouTube", "GitHub", "X", "Reddit", "Wikipedia", "Gemini", "Netflix"};
-    private static final String[] GLYPHS = {"iO", "▶", "GH", "𝕏", "r/", "W", "✦", "N"};
-    private static final int[] COLORS = {0xff24684b, 0xffb71933, 0xff353443, 0xff303641, 0xffb2441e, 0xff405775, 0xff3d53a5, 0xff76222f};
-    private static final String[] URLS = {"https://ione.es", "https://youtube.com", "https://github.com", "https://x.com",
-        "https://reddit.com", "https://es.wikipedia.org", "https://gemini.google.com", "https://netflix.com"};
+    private static final String[] SHORTCUTS = {"YouTube", "Instagram", "TikTok", "Spotify", "Gmail", "Drive", "X", "Wikipedia"};
+    private static final int[] ICONS = {R.drawable.site_youtube, R.drawable.site_instagram, R.drawable.site_tiktok,
+        R.drawable.site_spotify, R.drawable.site_gmail, R.drawable.site_drive, R.drawable.site_x, R.drawable.site_wikipedia};
+    private static final String[] URLS = {"https://youtube.com", "https://instagram.com", "https://tiktok.com", "https://open.spotify.com",
+        "https://mail.google.com", "https://drive.google.com", "https://x.com", "https://es.wikipedia.org"};
 
     private static final class Tab {
         String url;
@@ -164,7 +165,7 @@ public final class BrowserActivity extends Activity {
         view.setTextSize(15);
         view.setTextColor(tint ? PAPER : WHITE);
         view.setContentDescription(description);
-        view.setBackground(surface(tint ? MINT : SURFACE, 20, tint ? 0 : BORDER));
+        view.setBackground(surface(tint ? ACCENT : SURFACE, 20, tint ? 0 : BORDER));
         view.setPadding(dp(9), dp(4), dp(9), dp(4));
         view.setMinWidth(0);
         view.setMinimumWidth(0);
@@ -344,20 +345,36 @@ public final class BrowserActivity extends Activity {
         addAction(header, button(initial(profile.name), "Perfiles", false, this::showProfiles), 44);
         page.addView(header);
 
-        LinearLayout hero = column();
-        hero.setGravity(Gravity.CENTER);
-        GradientDrawable backdrop = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
-            new int[]{0xff287554, 0xff183c32, 0xff0f211c});
-        backdrop.setCornerRadius(dp(26));
-        hero.setBackground(backdrop);
-        TextView time = label(new SimpleDateFormat("HH:mm", Locale.getDefault()).format(new Date()), 45, WHITE, false);
-        time.setContentDescription("Hora local");
-        hero.addView(time);
-        TextView greeting = label("Hola, " + profile.name, 18, MINT, true);
+        FrameLayout hero = new FrameLayout(this);
+        hero.setBackground(surface(SURFACE, 26, 0));
+        hero.setClipToOutline(true);
+        ImageView landscape = new ImageView(this);
+        landscape.setImageResource(R.drawable.home_landscape);
+        landscape.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        hero.addView(landscape, new FrameLayout.LayoutParams(-1, -1));
+        GradientDrawable shade = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+            new int[]{0xad152726, 0xe516201d});
+        LinearLayout copy = column();
+        copy.setBackground(shade);
+        copy.setGravity(Gravity.CENTER);
+        copy.setPadding(dp(18), 0, dp(18), 0);
+        hero.addView(copy, new FrameLayout.LayoutParams(-1, -1));
+        TextClock time = new TextClock(this);
+        time.setFormat12Hour("HH:mm");
+        time.setFormat24Hour("HH:mm");
+        time.setTextColor(WHITE);
+        time.setTextSize(44);
+        time.setGravity(Gravity.CENTER);
+        copy.addView(time);
+        TextView greeting = label("Hola, " + profile.name, 18, ACCENT, true);
+        greeting.setGravity(Gravity.CENTER);
         greeting.setSingleLine(true);
         greeting.setEllipsize(TextUtils.TruncateAt.END);
-        hero.addView(greeting);
-        addCard(page, hero, 134);
+        copy.addView(greeting);
+        TextView date = label(new SimpleDateFormat("EEEE, d 'de' MMMM", new Locale("es")).format(new Date()), 12, DIM, false);
+        date.setGravity(Gravity.CENTER);
+        copy.addView(date);
+        addCard(page, hero, 161);
 
         LinearLayout search = searchField(false);
         LinearLayout.LayoutParams searchParams = new LinearLayout.LayoutParams(-1, -2);
@@ -372,9 +389,9 @@ public final class BrowserActivity extends Activity {
                 LinearLayout item = column();
                 item.setGravity(Gravity.CENTER);
                 item.setBackground(surface(SURFACE, 18, BORDER));
-                TextView mark = label(GLYPHS[i], 17, WHITE, true);
-                mark.setGravity(Gravity.CENTER);
-                mark.setBackground(surface(COLORS[i], 12, 0));
+                ImageView mark = new ImageView(this);
+                mark.setImageResource(ICONS[i]);
+                mark.setScaleType(ImageView.ScaleType.FIT_CENTER);
                 item.addView(mark, new LinearLayout.LayoutParams(dp(35), dp(35)));
                 TextView title = label(SHORTCUTS[i], 11, WHITE, true);
                 title.setGravity(Gravity.CENTER);
@@ -388,6 +405,10 @@ public final class BrowserActivity extends Activity {
             }
             addCard(page, group, 68);
         }
+        LinearLayout library = row();
+        addAction(library, button("Marcadores", "Marcadores", false, () -> showLibrary("Marcadores", "bookmarks")), 0);
+        addAction(library, button("Descargas", "Descargas", false, this::showDownloads), 0);
+        addCard(page, library, 49);
         JSONArray history = data.array(key("history"));
         JSONObject latest = history.optJSONObject(0);
         if (latest != null) {
@@ -427,7 +448,7 @@ public final class BrowserActivity extends Activity {
             final int index = i;
             Tab tab = tabs.get(i);
             LinearLayout item = row();
-            TextView title = label(tab.title, 15, index == selected ? MINT : WHITE, true);
+            TextView title = label(tab.title, 15, index == selected ? ACCENT : WHITE, true);
             title.setPadding(dp(12), 0, dp(8), 0);
             title.setSingleLine(true);
             title.setEllipsize(TextUtils.TruncateAt.END);

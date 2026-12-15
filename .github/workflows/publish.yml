@@ -20,5 +20,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release upload v2026.0.30 ./One-Browser-2026.0.30-* SHA256SUMS.txt --clobber
+          gh api "repos/$GITHUB_REPOSITORY/releases/tags/v2026.0.30" > release.json
+          for package in One-Browser-2026.0.30-* SHA256SUMS.txt; do
+            expected="sha256:$(sha256sum "$package" | cut -d ' ' -f1)"
+            uploaded=$(jq --arg name "$package" -r '.assets[] | select(.name == $name) | .digest' release.json)
+            if [[ "$expected" != "$uploaded" ]]; then
+              gh release upload v2026.0.30 "$package" --clobber
+            fi
+          done
           gh release edit v2026.0.30 --draft=false
