@@ -1,0 +1,13 @@
+[data-site="ione"] { --shortcut-brand: #191523; }
+[data-site="youtube"] { --shortcut-brand: #f00; }
+[data-site="instagram"] { --shortcut-brand: radial-gradient(at 20% 100%, #ffd375, #df356e 55%, #8533db); }
+[data-site="spotify"] { --shortcut-brand: #169b4c; }
+[data-site="github"] { --shortcut-brand: #191b20; }
+[data-site="x"] { --shortcut-brand: #121316; }
+[data-site="tiktok"] { --shortcut-brand: #000; }
+[data-site="reddit"] { --shortcut-brand: #ff4500; }
+[data-site="wikipedia"] { --shortcut-brand: #283849; }
+[data-site="googlegemini"] { --shortcut-brand: #fff; }
+[data-site="netflix"] { --shortcut-brand: #16161a; }
+[data-site="amazon"] { --shortcut-brand: #eb8200; }
+[data-site="gmail"], [data-site="drive"] { --shortcut-brand: #fff; }

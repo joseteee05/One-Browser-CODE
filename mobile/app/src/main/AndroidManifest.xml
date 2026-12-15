@@ -1,0 +1,21 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.ione.onebrowser">
+    <uses-permission android:name="android.permission.INTERNET"/>
+    <application android:label="One Browser" android:theme="@style/OneTheme" android:icon="@drawable/brand"
+        android:allowBackup="false" android:usesCleartextTraffic="true">
+        <activity android:name=".BrowserActivity" android:exported="true" android:launchMode="singleTop"
+            android:configChanges="orientation|screenSize|keyboardHidden" android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="http"/>
+                <data android:scheme="https"/>
+            </intent-filter>
+        </activity>
+        <activity android:name=".PdfActivity" android:exported="false"/>
+    </application>
+</manifest>

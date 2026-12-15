@@ -1,0 +1,24 @@
+{
+  "name": "one-browser",
+  "productName": "One Browser",
+  "version": "2026.0.30",
+  "description": "Navegador de escritorio de iOne",
+  "desktopName": "com.ione.onebrowser.desktop",
+  "author": "iOne Spain Holding SL",
+  "private": true,
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test",
+    "build:win": "bash packaging/cross-build.sh windows",
+    "build:mac": "bash packaging/cross-build.sh mac",
+    "build:deb": "bash packaging/cross-build.sh linux",
+    "test:smoke": "node scripts/smoke.cjs",
+    "build:apk": "bash mobile/build.sh"
+  },
+  "devDependencies": {
+    "@electron/asar": "4.3.4",
+    "@electron/fuses": "2.1.3",
+    "electron": "45.5.0"
+  }
+}

@@ -1,0 +1,12 @@
+[Desktop Entry]
+Name=One Browser
+GenericName=Web Browser
+GenericName[es]=Navegador web
+Type=Application
+Exec=/usr/bin/one-browser %U
+Icon=com.ione.onebrowser
+Terminal=false
+StartupNotify=true
+StartupWMClass=com.ione.onebrowser
+Categories=Network;WebBrowser;
+MimeType=text/html;application/xhtml+xml;application/pdf;x-scheme-handler/http;x-scheme-handler/https;

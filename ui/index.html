@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; form-action 'none'; base-uri 'none'; object-src 'none'">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>One Browser</title>
+  <link rel="icon" href="brand.png" type="image/png">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="premium.css">
+  <link rel="stylesheet" href="shortcut-brands.css">
+  <link rel="stylesheet" href="chrome.css">
+  <link rel="stylesheet" href="navigator.css">
+  <script src="app-catalog.js" defer></script>
+  <script src="preferences.js" defer></script>
+  <script src="liquid-glass.js" defer></script>
+  <script src="premium.js" defer></script>
+  <script src="shell.js" defer></script>
+</head>
+<body>
+  <div id="window-chrome">
+  <div id="tab-strip" aria-label="Barra de pestañas">
+    <button id="strip-brand" type="button" data-action="home" aria-label="Inicio de One Browser" title="Inicio de One Browser"><img src="brand.png" alt=""><span>One Browser</span></button>
+    <div id="tabs" aria-label="Pestañas" data-selection-track="browser-tabs"></div>
+    <div id="tab-actions"></div>
+    <div id="fullscreen-controls" role="group" aria-label="Controles de ventana" hidden></div>
+  </div>
+  <header id="toolbar" aria-label="Navegación">
+    <div id="nav-buttons" class="button-group"></div>
+    <form id="location" role="search">
+      <button type="button" id="site" class="circle control" data-action="panel" data-value="site" aria-label="Información del sitio"></button>
+      <input id="address" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-label="Dirección o búsqueda" placeholder="Busca en la web o escribe una URL" autocomplete="off" spellcheck="false" maxlength="8192">
+      <button type="button" id="favorite-site" class="circle control" data-action="favorite" aria-label="Guardar en favoritos" title="Guardar en favoritos"></button>
+      <span id="reload-site"></span>
+      <div id="load-bar"></div>
+    </form>
+    <div id="tool-buttons" class="button-group"></div>
+  </header>
+  </div>
+  <div id="workspace">
+    <aside id="sidebar" aria-label="Barra lateral" hidden></aside>
+    <aside id="library" aria-label="Marcadores y lista de lectura" hidden></aside>
+    <main id="desktop" tabindex="-1"></main>
+    <aside id="panel" aria-label="Herramientas" hidden></aside>
+  </div>
+  <img id="context-backdrop" class="context-backdrop" alt="" hidden>
+  <img class="context-backdrop" alt="" hidden>
+  <div id="context-menu" role="menu" aria-label="Menú contextual" hidden></div>
+  <div id="toast" role="status" hidden></div>
+</body>
+</html>

@@ -1,0 +1,107 @@
+:root {
+  --chrome-base: #f3f5f4;
+  --chrome-surface: #fcfdfc;
+  --chrome-field: #f0f3f2;
+  --chrome-ink: #192522;
+  --chrome-secondary: #52635c;
+  --chrome-line: #18342924;
+  --chrome-selection: #e4efea;
+  --chrome-interactive: #2364490c;
+  --workspace-base: #eef2f0;
+}
+:root[data-theme="dark"] {
+  --chrome-base: #0c100f;
+  --chrome-surface: #151c19;
+  --chrome-field: #0d1411;
+  --chrome-ink: #f0f6f2;
+  --chrome-secondary: #a7b9b0;
+  --chrome-line: #b7dbc328;
+  --chrome-selection: #25372e;
+  --chrome-interactive: #adffd514;
+  --workspace-base: #0b100e;
+}
+:root[data-theme="contrast"] {
+  --chrome-base: #000;
+  --chrome-surface: #000;
+  --chrome-field: #000;
+  --chrome-ink: #fff;
+  --chrome-secondary: #fff;
+  --chrome-line: #fff;
+  --chrome-selection: #292929;
+  --chrome-interactive: #333;
+  --workspace-base: #000;
+}
+
+#window-chrome { width: 100%; }
+#window-chrome #strip-brand { flex: 0 0 32px; }
+#window-chrome #tab-strip .tab:not(.pinned) { border-radius: 9px; }
+#window-chrome #tab-strip #tabs > .selection-fill {
+  border-radius: 9px;
+  box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--accent) 72%, transparent);
+}
+body #window-chrome #toolbar {
+  --toolbar-rail: calc(5 * var(--toolbar-button) + 10px);
+  grid-template-columns: minmax(var(--toolbar-rail),1fr) minmax(0,720px) minmax(var(--toolbar-rail),1fr);
+  border-radius: 14px;
+  box-shadow: none;
+}
+#window-chrome #toolbar #location { border-radius: 9px; box-shadow: none; }
+#window-chrome #toolbar .toolbar-profile {
+  color: var(--chrome-ink);
+  background: var(--chrome-selection);
+  font-weight: 720;
+  border-radius: 50%;
+  height: 28px;
+  width: 28px;
+}
+#desktop { scrollbar-gutter: stable both-edges; }
+
+:root[data-theme] .home.browser-home { padding-top: clamp(24px, 5vh, 60px); }
+.home.browser-home .home-layout { max-width: 1000px; }
+.home.browser-home .home-hero-brand img { width: clamp(44px, 7vh, 64px); margin-block-end: 9px; }
+.home.browser-home .home-hero-brand h1 { font-size: clamp(32px, 5.7vh, 54px); font-weight: 660; }
+.home.browser-home .home-clock { margin-block-start: 10px; }
+.home.browser-home .home-clock .clock-time { font-size: 15px; }
+:root[data-theme][data-ui-size] .home.browser-home .home-search {
+  min-height: 53px;
+  margin-block-start: clamp(13px, 3vh, 27px);
+  border-radius: 14px;
+}
+:root[data-theme][data-accent] .home.browser-home .search-submit { border-radius: 10px; }
+.home.browser-home .home-group { max-width: 880px; margin-block-start: clamp(15px, 2.8vh, 26px); }
+.home.browser-home .home-group h2 {
+  text-transform: none;
+  letter-spacing: -.015em;
+  font-size: 16px;
+  font-weight: 660;
+}
+.home.browser-home .shortcuts-grid { gap: clamp(9px, 1.4cqi, 16px); }
+:root[data-shortcut-style="tiles"] body .home.browser-home .shortcut-tile {
+  min-height: clamp(78px, 11cqi, 109px);
+  border-radius: 16px;
+}
+.home.browser-home .shortcut .shortcut-icon { width: clamp(38px, 4.5cqi, 55px); height: clamp(38px, 4.5cqi, 55px); }
+:root[data-shortcut-style="compact"] .home.browser-home .shortcut .shortcut-icon { width: 31px; height: 31px; }
+.home.browser-home .shortcut-tools .shortcut-edit { border: 1px solid var(--chrome-line); background: var(--chrome-surface); color: var(--chrome-ink); }
+.home.browser-home .shortcut-tools .shortcut-edit:hover { background: var(--chrome-selection); }
+.home.browser-home .premium-widgets .dashboard-card { min-height: 112px; }
+
+.profile-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,240px),1fr)); gap: 12px; }
+.profile-tile { min-width: 0; padding: 16px; border: 1px solid var(--chrome-line); border-radius: 16px; background: var(--chrome-surface); }
+.profile-tile-heading { display: flex; align-items: center; gap: 12px; }
+.profile-tile-heading h2 { margin: 0; color: var(--chrome-ink); font-size: 16px; overflow-wrap: anywhere; }
+.profile-tile-heading p { margin: 3px 0 0; color: var(--chrome-secondary); font-size: 12px; }
+.profile-monogram { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: 13px;
+  color: #172620; background: #d3efde; font-size: 20px; font-weight: 720; }
+.profile-monogram[data-profile-color="violet"] { background: #dfcdf6; color: #3a2455; }
+.profile-monogram[data-profile-color="blue"] { background: #c6e5f8; color: #1c3e58; }
+.profile-monogram[data-profile-color="amber"] { background: #f9e1b4; color: #50391b; }
+.profile-monogram[data-profile-color="rose"] { background: #f7cede; color: #512b39; }
+.profile-tile-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-block: 14px 10px; }
+.profile-tile details > summary { cursor: pointer; color: var(--chrome-secondary); padding-block: 5px; }
+.profile-edit { display: grid; grid-template-columns: minmax(0,1fr) minmax(72px,.8fr); gap: 7px; margin-block-start: 10px; }
+.profile-edit button { grid-column: 1 / -1; justify-self: start; }
+
+@media (max-width: 740px) {
+  body #window-chrome #toolbar { --toolbar-rail: calc(5 * var(--toolbar-button) + 2px); }
+}
