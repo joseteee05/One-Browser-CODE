@@ -1,3 +1,7 @@
+# Descargas y capturas
+
+- [One Browser 2026.0.31](https://github.com/joseteee05/One-Browser-CODE/releases/tag/v2026.0.31) · [20 capturas](capturas/2026.0.31)
+
 # One Browser 2026.0.30
 
 [Descargar los instaladores en GitHub Releases](https://github.com/joseteee05/One-Browser-CODE/releases/tag/v2026.0.30)

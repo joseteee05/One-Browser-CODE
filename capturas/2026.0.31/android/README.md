@@ -1,6 +1,6 @@
 # Android
 
-One Browser 2026.0.31.
+One Browser 2026.0.31 en un Pixel 7 emulado con Android 15.
 
 ## Inicio
 
