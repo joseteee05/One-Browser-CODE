@@ -1,0 +1,47 @@
+name: One Browser · Prueba de instaladores
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/install-test.yml'
+permissions:
+  contents: read
+jobs:
+  verify:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: instaladores
+          lfs: true
+          path: installers
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - if: runner.os == 'Windows'
+        name: Instalar el EXE
+        shell: pwsh
+        run: |
+          $package = Resolve-Path 'installers/One-Browser-2026.0.30-Windows-x64-Setup.exe'
+          $install = Start-Process -FilePath $package -ArgumentList '/S' -Wait -PassThru
+          if ($install.ExitCode -ne 0) { throw "NSIS: $($install.ExitCode)" }
+          $env:ONE_PACKAGED = '1'
+          $env:ONE_ELECTRON = Join-Path $env:LOCALAPPDATA 'Programs/One Browser/One Browser.exe'
+          npm run test:smoke
+      - if: runner.os == 'macOS'
+        name: Montar y ejecutar el DMG de Apple Silicon
+        shell: bash
+        run: |
+          hdiutil verify installers/One-Browser-2026.0.30-macOS-arm64.dmg
+          mount="$RUNNER_TEMP/one-browser-volume"
+          hdiutil attach -nobrowse -readonly -mountpoint "$mount" installers/One-Browser-2026.0.30-macOS-arm64.dmg
+          app="$RUNNER_TEMP/One Browser.app"
+          ditto "$mount/One Browser.app" "$app"
+          codesign --verify --deep --strict "$app"
+          ONE_PACKAGED=1 ONE_ELECTRON="$app/Contents/MacOS/One Browser" npm run test:smoke
