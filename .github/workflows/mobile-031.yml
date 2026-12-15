@@ -1,0 +1,46 @@
+name: One Browser 2026.0.31 · Android
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/mobile-031.yml'
+permissions:
+  contents: write
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: instaladores
+          path: installers
+      - run: git -C installers lfs pull --include='One-Browser-2026.0.31-Android.apk'
+      - run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: python3 scripts/android-photos.py installers/One-Browser-2026.0.31-Android.apk dist/capturas
+      - uses: actions/upload-artifact@v4
+        with:
+          name: capturas-android
+          path: dist/capturas/*.png
+      - name: Subir el APK validado
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release upload v2026.0.31 installers/One-Browser-2026.0.31-Android.apk --clobber
+          gh api "repos/$GITHUB_REPOSITORY/releases" --jq '.[] | select(.tag_name == "v2026.0.31") | .assets[] | select(.name != "SHA256SUMS.txt") | [.digest, .name] | @tsv' |
+            awk 'NF == 2 && $1 ~ /^sha256:/ {sub(/^sha256:/, "", $1); print $1 "  " $2}' > SHA256SUMS.txt
+          if [[ $(wc -l < SHA256SUMS.txt) == 4 ]]; then
+            gh release upload v2026.0.31 SHA256SUMS.txt --clobber
+          fi

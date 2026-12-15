@@ -43,9 +43,7 @@ import androidx.webkit.WebViewFeature;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
-import java.text.SimpleDateFormat;
 import java.util.ArrayList;
-import java.util.Date;
 import java.util.Locale;
 
 public final class BrowserActivity extends Activity {
@@ -253,6 +251,9 @@ public final class BrowserActivity extends Activity {
             if (action == EditorInfo.IME_ACTION_GO) { submit.run(); return true; }
             return false;
         });
+        TextView magnifier = label("⌕", 24, WHITE, false);
+        magnifier.setGravity(Gravity.CENTER);
+        bar.addView(magnifier, new LinearLayout.LayoutParams(dp(31), dp(39)));
         bar.addView(field, new LinearLayout.LayoutParams(0, dp(45), 1));
         addAction(bar, button("→", "Buscar", true, submit), 44);
         if (currentPage) {
@@ -350,43 +351,60 @@ public final class BrowserActivity extends Activity {
         addAction(header, button(initial(profile.name), "Perfiles", false, this::showProfiles), 44);
         page.addView(header);
 
-        FrameLayout hero = new FrameLayout(this);
-        hero.setBackground(surface(SURFACE, 26, 0));
-        hero.setClipToOutline(true);
+        LinearLayout search = searchField(false);
+        LinearLayout.LayoutParams searchParams = new LinearLayout.LayoutParams(-1, -2);
+        searchParams.topMargin = dp(15);
+        searchParams.bottomMargin = dp(8);
+        page.addView(search, searchParams);
+
+        JSONArray history = data.array(key("history"));
+        JSONObject latest = history.optJSONObject(0);
+        String recentUrl = latest == null ? "" : latest.optString("url");
+        boolean canResume = safeWeb(Uri.parse(recentUrl));
+
+        FrameLayout feature = new FrameLayout(this);
+        feature.setBackground(surface(SURFACE, 24, BORDER));
+        feature.setClipToOutline(true);
         ImageView landscape = new ImageView(this);
         landscape.setImageResource(R.drawable.home_landscape);
         landscape.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        hero.addView(landscape, new FrameLayout.LayoutParams(-1, -1));
-        GradientDrawable shade = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
-            new int[]{0x4b102c49, 0xbd06192e});
-        LinearLayout copy = column();
-        copy.setBackground(shade);
-        copy.setGravity(Gravity.CENTER);
-        copy.setPadding(dp(18), 0, dp(18), 0);
-        hero.addView(copy, new FrameLayout.LayoutParams(-1, -1));
+        feature.addView(landscape, new FrameLayout.LayoutParams(-1, -1));
+
+        LinearLayout featureCopy = column();
+        featureCopy.setGravity(Gravity.BOTTOM);
+        featureCopy.setPadding(dp(16), dp(12), dp(16), dp(13));
+        featureCopy.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+            new int[]{0x1912273e, 0x7408192e, 0xef071525}));
+        feature.addView(featureCopy, new FrameLayout.LayoutParams(-1, -1));
+
+        LinearLayout featureHeader = row();
+        TextView greeting = label("Hola, " + profile.name, 14, WHITE, true);
+        greeting.setSingleLine(true);
+        greeting.setEllipsize(TextUtils.TruncateAt.END);
+        featureHeader.addView(greeting, new LinearLayout.LayoutParams(0, -2, 1));
         TextClock time = new TextClock(this);
         time.setFormat12Hour("HH:mm");
         time.setFormat24Hour("HH:mm");
-        time.setTextColor(WHITE);
-        time.setTextSize(44);
-        time.setGravity(Gravity.CENTER);
-        copy.addView(time);
-        TextView greeting = label("Hola, " + profile.name, 18, ACCENT, true);
-        greeting.setGravity(Gravity.CENTER);
-        greeting.setSingleLine(true);
-        greeting.setEllipsize(TextUtils.TruncateAt.END);
-        copy.addView(greeting);
-        TextView date = label(new SimpleDateFormat("EEEE, d 'de' MMMM", new Locale("es")).format(new Date()), 12, DIM, false);
-        date.setGravity(Gravity.CENTER);
-        copy.addView(date);
-        addCard(page, hero, 161);
+        time.setTextColor(ACCENT);
+        time.setTextSize(15);
+        featureHeader.addView(time);
+        LinearLayout.LayoutParams headingParams = new LinearLayout.LayoutParams(-1, -2);
+        headingParams.bottomMargin = dp(15);
+        featureCopy.addView(featureHeader, headingParams);
 
-        LinearLayout search = searchField(false);
-        LinearLayout.LayoutParams searchParams = new LinearLayout.LayoutParams(-1, -2);
-        searchParams.topMargin = dp(14);
-        searchParams.bottomMargin = dp(15);
-        page.addView(search, searchParams);
-        page.addView(label("Accesos rápidos", 17, WHITE, true));
+        TextView title = label(canResume ? latest.optString("title", recentUrl) : "Entre fiordos", 26, WHITE, true);
+        title.setMaxLines(2);
+        title.setEllipsize(TextUtils.TruncateAt.END);
+        featureCopy.addView(title);
+        TextView description = label(canResume ? "Continuar navegando  →" : "Descubre el fiordo de Lyse  →", 14, ACCENT, true);
+        featureCopy.addView(description);
+        feature.setOnClickListener(view -> open(canResume ? recentUrl : "https://es.wikipedia.org/wiki/Lysefjord", false));
+        feature.setContentDescription(title.getText() + ". " + description.getText());
+        addCard(page, feature, 176);
+
+        TextView quickTitle = label("Accesos rápidos", 17, WHITE, true);
+        quickTitle.setPadding(0, dp(16), 0, 0);
+        page.addView(quickTitle);
         for (int line = 0; line < 2; line++) {
             LinearLayout group = row();
             for (int i = line * 4; i < line * 4 + 4; i++) {
@@ -410,17 +428,38 @@ public final class BrowserActivity extends Activity {
             }
             addCard(page, group, 68);
         }
+        TextView libraryHeading = label("Tu biblioteca", 17, WHITE, true);
+        libraryHeading.setPadding(0, dp(16), 0, 0);
+        page.addView(libraryHeading);
         LinearLayout library = row();
-        addAction(library, button("Marcadores", "Marcadores", false, () -> showLibrary("Marcadores", "bookmarks")), 0);
-        addAction(library, button("Descargas", "Descargas", false, this::showDownloads), 0);
-        addCard(page, library, 49);
-        JSONArray history = data.array(key("history"));
-        JSONObject latest = history.optJSONObject(0);
-        if (latest != null) {
-            String url = latest.optString("url");
-            addCard(page, button("Continuar · " + latest.optString("title"), "Continuar navegando", false,
-                () -> open(url, false)), 48);
-        }
+        libraryCard(library, "☆", "Marcadores", "Páginas guardadas", () -> showLibrary("Marcadores", "bookmarks"));
+        libraryCard(library, "↓", "Descargas", "Archivos del perfil", this::showDownloads);
+        addCard(page, library, 79);
+        LinearLayout tools = row();
+        libraryCard(tools, "◷", "Historial", "Sitios recientes", () -> showLibrary("Historial", "history"));
+        libraryCard(tools, "⚙", "Ajustes", "Configura tu navegador", this::showSettings);
+        addCard(page, tools, 79);
+    }
+
+    private void libraryCard(LinearLayout row, String symbol, String title, String detail, Runnable action) {
+        LinearLayout tile = row();
+        tile.setPadding(dp(10), dp(7), dp(8), dp(7));
+        tile.setBackground(surface(SURFACE, 18, BORDER));
+        TextView icon = label(symbol, 22, ACCENT, true);
+        icon.setGravity(Gravity.CENTER);
+        tile.addView(icon, new LinearLayout.LayoutParams(dp(31), dp(34)));
+        LinearLayout copy = column();
+        TextView heading = label(title, 14, WHITE, true);
+        copy.addView(heading);
+        TextView subtitle = label(detail, 11, DIM, false);
+        subtitle.setMaxLines(2);
+        copy.addView(subtitle);
+        tile.addView(copy, new LinearLayout.LayoutParams(0, -2, 1));
+        tile.setContentDescription(title);
+        tile.setOnClickListener(view -> action.run());
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, -1, 1);
+        if (row.getChildCount() == 0) params.setMarginEnd(dp(8));
+        row.addView(tile, params);
     }
 
     private LinearLayout page(String id, String heading, String subtitle) {
