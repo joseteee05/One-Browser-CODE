@@ -17,18 +17,24 @@ def adb(*args, raw=False):
 
 
 def nodes():
-    adb("shell", "uiautomator", "dump", "/sdcard/one-layout.xml")
-    return ElementTree.fromstring(adb("shell", "cat", "/sdcard/one-layout.xml")).iter("node")
+    destination = "/data/local/tmp/one-layout.xml"
+    adb("shell", "rm", "-f", destination)
+    result = adb("shell", "uiautomator", "dump", destination)
+    if "dumped" not in result:
+        return ()
+    return ElementTree.fromstring(adb("shell", "cat", destination)).iter("node")
 
 
 def locate(title):
-    for _ in range(7):
+    for _ in range(10):
         for node in nodes():
             if title in (node.get("text"), node.get("content-desc")):
                 bounds = list(map(int, re.findall(r"\d+", node.get("bounds", ""))))
                 if len(bounds) == 4:
                     return str((bounds[0] + bounds[2]) // 2), str((bounds[1] + bounds[3]) // 2)
         time.sleep(0.5)
+    print(adb("shell", "dumpsys", "activity", "activities").split("Running activities")[0][-2400:])
+    print(adb("logcat", "-d", "-s", "AndroidRuntime:E")[-3000:])
     raise RuntimeError(f"No se encontró {title!r}")
 
 
@@ -43,7 +49,9 @@ def photo(filename, label):
 
 
 adb("install", "-r", str(apk))
-adb("shell", "am", "start", "-n", package + "/.BrowserActivity")
+adb("shell", "wm", "dismiss-keyguard")
+print(adb("shell", "am", "start", "-W", "-n", package + "/.BrowserActivity"))
+time.sleep(2)
 photo("01-inicio", "Accesos rápidos")
 tap("Pestañas")
 photo("02-pestanas", "Nueva pestaña")

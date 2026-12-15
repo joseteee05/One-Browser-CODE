@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - '.github/workflows/validate.yml'
+      - 'scripts/android-photos.py'
 permissions:
   contents: read
 jobs:
