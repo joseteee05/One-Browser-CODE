@@ -58,7 +58,7 @@ const pendingLinks = []
 
 function freshStore() {
   return {
-    version: 1, motionRevision: 1, designRevision: 3,
+    version: 1, motionRevision: 1, designRevision: 3, setupPending: true,
     settings: { ...defaultPreferences }, releasesOpened: {},
     downloadDirectory: '', wallpaperRevision: '', weather: null, events: [],
     history: [], bookmarks: [], reading: [], downloads: [], credentials: [], extensions: [], sessions: [],
@@ -79,6 +79,7 @@ function loadStore() {
     try {
       const saved = JSON.parse(fs.readFileSync(filename, 'utf8'))
       if (saved.version !== 1) continue
+      defaults.setupPending = saved.setupPending === true
       for (const key of ['history', 'bookmarks', 'reading', 'spaces', 'downloads', 'shortcuts', 'lastWindow', 'credentials', 'extensions', 'events', 'projects', 'focusRules']) {
         if (Array.isArray(saved[key])) defaults[key] = saved[key]
       }
@@ -218,6 +219,10 @@ function floatingProfile(ctx) {
   return !visibleTabs.some(tab => page(tab) && !tab.route && !tab.error)
 }
 
+function setupVisible(ctx) {
+  return !ctx.private && (ctx.setupOpen || ctx.primary && store.setupPending)
+}
+
 function state(ctx) {
   const privateData = ctx.private
   return {
@@ -227,7 +232,7 @@ function state(ctx) {
     })), active: ctx.active, private: privateData, panel: ctx.panel,
     overview: ctx.overview, library: ctx.library, floatingProfile: floatingProfile(ctx),
     sidebar: ctx.sidebar, compact: ctx.win.isFullScreen(), space: ctx.space,
-    settings: store.settings, dark: nativeTheme.shouldUseDarkColors,
+    settings: store.settings, dark: nativeTheme.shouldUseDarkColors, setup: Boolean(setupVisible(ctx)),
     profiles: privateData ? [] : profiles.items, currentProfile: profiles.current,
     canReopen: ctx.closed.length > 0,
     weather: privateData ? null : store.weather, media: playingInBrowser(ctx),
@@ -383,7 +388,7 @@ function layout(ctx) {
   const [toolbar, tabs] = chromeSizes[store.settings.density]
   const top = toolbar + tabs
   const bottom = ctx.sidebar && !sidebarWidth(store.settings) ? bottomBarHeight : 0
-  const hidden = ctx.contextOverlay ||
+  const hidden = ctx.contextOverlay || setupVisible(ctx) ||
     (!wide && (dockedPanel || ctx.library))
   const available = Math.max(1, width - left - right)
   const { edge, toolbar: workspaceToolbar, paneHeading } = workspaceMetrics
@@ -1262,6 +1267,22 @@ function setPreference(data) {
   applyPreferences(data.key)
 }
 
+function completeSetup(ctx, choices) {
+  if (!setupVisible(ctx)) return
+  if (choices !== null) {
+    const keys = ['theme', 'engine', 'startupMode', 'showShortcuts', 'shielding']
+    if (!choices || keys.some(key => !validPreference(key, choices[key])) ||
+        (choices.startupMode === 'website' && !store.settings.startupPage)) {
+      return { error: 'Revisa las opciones de configuración.' }
+    }
+    for (const key of keys) store.settings[key] = choices[key]
+  }
+  if (ctx.primary) store.setupPending = false
+  ctx.setupOpen = false
+  applyPreferences('theme')
+  save()
+}
+
 function groupTabsByDomain(ctx) {
   if (ctx.private) return
   const byDomain = new Map()
@@ -2049,6 +2070,15 @@ async function action(ctx, name, data) {
       showReadyWindow(ctx)
       return
     case 'toolbar-menu': return action(ctx, 'panel', 'menu')
+    case 'setup-open':
+      if (!ctx.private) {
+        hideAddressPopup(ctx)
+        if (ctx.contextOverlay) closeContextMenu(ctx, ctx.contextOverlay.id)
+        ctx.setupOpen = true
+        refresh(ctx)
+      }
+      return
+    case 'setup-complete': return completeSetup(ctx, data)
     case 'default-browser': return defaultBrowserSettings(ctx)
     case 'address-suggestions': return setAddressPopup(ctx, data)
     case 'home': return navigate(ctx, tab, '')

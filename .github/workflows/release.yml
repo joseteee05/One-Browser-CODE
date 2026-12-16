@@ -1,0 +1,166 @@
+name: One Browser · Compilar y verificar instaladores
+on:
+  workflow_dispatch:
+    inputs:
+      previous_android:
+        description: Versión de Android para probar la actualización
+        required: true
+        default: '2026.0.33'
+permissions:
+  contents: read
+jobs:
+  mac:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: ELECTRON_SKIP_BINARY_DOWNLOAD=1 npm ci
+      - run: brew install imagemagick create-dmg
+      - run: npm run build:mac
+      - name: Verificar el DMG y abrir la aplicación
+        run: |
+          version=$(node -p 'require("./package.json").version')
+          dmg="dist/One-Browser-$version-macOS-arm64.dmg"
+          mount="$RUNNER_TEMP/one-browser-volume"
+          hdiutil verify "$dmg"
+          hdiutil attach -nobrowse -readonly -mountpoint "$mount" "$dmg"
+          trap 'hdiutil detach -quiet "$mount"' EXIT
+          test -s "$mount/.DS_Store"
+          test -s "$mount/.background/background.png"
+          app="$RUNNER_TEMP/One Browser.app"
+          ditto "$mount/One Browser.app" "$app"
+          codesign --verify --deep --strict "$app"
+          ONE_PACKAGED=1 ONE_ELECTRON="$app/Contents/MacOS/One Browser" ONE_PHOTOS=dist/capturas npm run test:smoke
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mac-dmg
+          path: dist/*.dmg
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: capturas-mac
+          path: dist/capturas/*.png
+
+  desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            platform: linux
+            suffix: linux-amd64.deb
+          - os: windows-latest
+            platform: windows
+            suffix: Windows-x64-Setup.exe
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: instaladores
+          path: installers
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Obtener el instalador
+        shell: bash
+        run: |
+          version=$(node -p 'require("./package.json").version')
+          installer="One-Browser-$version-${{ matrix.suffix }}"
+          git -C installers lfs pull --include="$installer"
+          echo "DESKTOP_INSTALLER=$installer" >> "$GITHUB_ENV"
+      - name: Instalar y comprobar Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $package = Resolve-Path "installers/$env:DESKTOP_INSTALLER"
+          $install = Start-Process -FilePath $package -ArgumentList '/S' -Wait -PassThru
+          if ($install.ExitCode -ne 0) { throw "NSIS: $($install.ExitCode)" }
+          $env:ONE_PACKAGED = '1'
+          $env:ONE_ELECTRON = Join-Path $env:LOCALAPPDATA 'Programs/One Browser/One Browser.exe'
+          $env:ONE_PHOTOS = 'dist/capturas'
+          npm run test:smoke
+      - name: Instalar y comprobar Linux
+        if: runner.os == 'Linux'
+        env:
+          ONE_PACKAGED: '1'
+          ONE_ELECTRON: /usr/bin/one-browser
+          ONE_NO_SANDBOX: '1'
+          ONE_PHOTOS: dist/capturas
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y "./installers/$DESKTOP_INSTALLER" xvfb
+          xvfb-run -a -s '-screen 0 1600x1000x24' npm run test:smoke
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: capturas-${{ matrix.platform }}
+          path: dist/capturas/*.png
+
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: instaladores
+          path: installers
+      - name: Preparar APK y emulador
+        env:
+          PREVIOUS: ${{ inputs.previous_android }}
+        run: |
+          version=$(cat mobile/version.txt)
+          apk="One-Browser-$version-Android.apk"
+          previous="One-Browser-$PREVIOUS-Android.apk"
+          git -C installers lfs pull --include="$apk,$previous"
+          printf 'APK=%s\nPREVIOUS_APK=%s\n' "$apk" "$previous" >> "$GITHUB_ENV"
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: python3 scripts/android-visual-check.py "installers/$APK" dist/capturas "installers/$PREVIOUS_APK" --setup
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: capturas-android
+          path: dist/capturas/*.png
+
+  publish:
+    needs: [mac, desktop, android]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: instaladores
+          path: installers
+      - uses: actions/download-artifact@v4
+        with:
+          name: mac-dmg
+          path: installers
+      - name: Publicar los cuatro instaladores verificados
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(node -p 'require("./package.json").version')
+          test "$version" = "$(cat mobile/version.txt)"
+          cd installers
+          git lfs pull --include="One-Browser-$version-Android.apk,One-Browser-$version-Windows-x64-Setup.exe,One-Browser-$version-linux-amd64.deb"
+          packages=(One-Browser-"$version"-*)
+          test "${#packages[@]}" = 4
+          sha256sum "${packages[@]}" > SHA256SUMS.txt
+          gh release upload "v$version" "${packages[@]}" SHA256SUMS.txt --clobber
+          gh release edit "v$version" --draft=false --latest

@@ -332,6 +332,7 @@ function render(next) {
   renderDesktop(tab)
   renderLibrary()
   renderPanel()
+  window.oneSetup.render(state)
   tickPremium()
   if (!chromePainted) {
     chromePainted = true
@@ -949,6 +950,7 @@ function settingsContent() {
         switcher('Comportamiento de inicio', 'startup-mode', startup, state.settings.startupMode) +
         (state.settings.startupMode === 'website' ? preferenceControl(fields.startupPage) : '')) +
       defaultBrowserTile() +
+      settingTile('Asistente de configuración', 'settings', '', textButton('Abrir asistente', 'setup-open')) +
       settingTile('Idioma', 'globe', 'Interfaz en español.', preferenceControl(fields.translationLanguage)) +
       settingTile('Zoom predeterminado', 'search', 'Tamaño inicial de las páginas web.', preferenceControl(fields.defaultZoom)) +
       settingTile('Gestión de perfiles', 'profile', 'Organiza tu navegación por contextos.',

@@ -162,7 +162,13 @@ final class BrowserOptions {
     }
 
     void set(Option option, int value) {
-        if (value >= 0 && value < option.labels.length) preferences.edit().putInt(key(option), value).apply();
+        SharedPreferences.Editor edit = preferences.edit();
+        set(edit, option, value);
+        edit.apply();
+    }
+
+    void set(SharedPreferences.Editor edit, Option option, int value) {
+        if (value >= 0 && value < option.labels.length) edit.putInt(key(option), value);
     }
 
     boolean on(Option option) { return get(option) == 1; }

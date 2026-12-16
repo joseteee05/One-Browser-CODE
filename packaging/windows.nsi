@@ -4,14 +4,25 @@ Unicode true
 Name "One Browser"
 OutFile "${OUTPUT}"
 InstallDir "$LOCALAPPDATA\Programs\One Browser"
+InstallDirRegKey HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\OneBrowser" "InstallLocation"
 RequestExecutionLevel user
 SetCompressor /SOLID zlib
 BrandingText "One Browser · iOne"
 !define MUI_ICON "${ICON}"
 !define MUI_UNICON "${ICON}"
+!define MUI_WELCOMEFINISHPAGE_BITMAP "${WELCOME}"
+!define MUI_HEADERIMAGE
+!define MUI_HEADERIMAGE_RIGHT
+!define MUI_HEADERIMAGE_BITMAP "${HEADER}"
+!define MUI_WELCOMEPAGE_TITLE "Instala One Browser"
+!define MUI_WELCOMEPAGE_TEXT "One Browser ${VERSION}$\r$\n$\r$\nElige dónde instalar el navegador. Al abrirlo por primera vez, podrás escoger el tema, el buscador y qué ver al iniciar.$\r$\n$\r$\nPulsa Siguiente para continuar."
+!define MUI_FINISHPAGE_TITLE "One Browser está listo"
+!define MUI_FINISHPAGE_TEXT "Abre el navegador para personalizar tu experiencia."
 !define MUI_FINISHPAGE_RUN "$INSTDIR\One Browser.exe"
+!define MUI_FINISHPAGE_RUN_TEXT "Abrir One Browser"
 
 !insertmacro MUI_PAGE_WELCOME
+!insertmacro MUI_PAGE_DIRECTORY
 !insertmacro MUI_PAGE_INSTFILES
 !insertmacro MUI_PAGE_FINISH
 !insertmacro MUI_UNPAGE_CONFIRM
@@ -25,6 +36,7 @@ Section "One Browser"
   CreateShortcut "$SMPROGRAMS\One Browser.lnk" "$INSTDIR\One Browser.exe"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\OneBrowser" "DisplayName" "One Browser"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\OneBrowser" "DisplayVersion" "${VERSION}"
+  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\OneBrowser" "InstallLocation" "$INSTDIR"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\OneBrowser" "Publisher" "iOne Spain Holding SL"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\OneBrowser" "UninstallString" '"$INSTDIR\Desinstalar.exe"'
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\OneBrowser" "DisplayIcon" "$INSTDIR\One Browser.exe"

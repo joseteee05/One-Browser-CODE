@@ -125,6 +125,14 @@ async function main() {
     const list = await launch('default')
     const first = await until(async () => (await list()).find(isShell), 'Inicio')
     const shell = await attach(first)
+    await until(() => shell.eval('document.querySelector("#browser-setup").open'), 'asistente inicial')
+    await capture(shell, '00-asistente')
+    await shell.eval(`document.querySelector('#setup-form [name="engine"]').value = 'Google';
+      document.querySelector('#setup-form [name="startupMode"]').value = 'home';
+      document.querySelector('#setup-start').click()`)
+    await until(() => shell.eval('!document.querySelector("#browser-setup").open'), 'configuración guardada')
+    assert.equal(await shell.eval('state.settings.engine'), 'Google')
+    assert.equal(await shell.eval('state.settings.startupMode'), 'home')
     await until(() => shell.eval('!!document.querySelector("#home-query")'), 'contenido de Inicio')
     const width = await shell.eval('innerWidth')
     const rect = "JSON.stringify(document.querySelector('#location').getBoundingClientRect().toJSON())"
@@ -138,6 +146,7 @@ async function main() {
     const second = await until(async () => (await list()).find(item => item.id !== first.id && isShell(item)), 'ventana independiente')
     const newShell = await attach(second)
     await until(() => newShell.eval('!!document.querySelector("#home-query")'), 'Inicio de la segunda ventana')
+    assert.equal(await newShell.eval('document.querySelector("#browser-setup").open'), false)
     assert.equal(await newShell.eval('innerWidth'), width)
     assert.equal(await shell.eval(rect), JSON.stringify(original))
     assert.equal(await shell.eval(home), JSON.stringify(search))
@@ -169,6 +178,9 @@ async function main() {
     const isolatedList = await launch(secondary)
     const isolatedTarget = await until(async () => (await isolatedList()).find(isShell), 'perfil Trabajo')
     const isolated = await attach(isolatedTarget)
+    await until(() => isolated.eval('document.querySelector("#browser-setup").open'), 'asistente de perfil nuevo')
+    await isolated.eval('document.querySelector("#setup-skip").click()')
+    await until(() => isolated.eval('!document.querySelector("#browser-setup").open'), 'asistente omitido')
     await until(() => isolated.eval('!!document.querySelector("#home-query")'), 'Inicio del perfil Trabajo')
     await action(isolated, 'navigate', site + '/nota')
     const isolatedPage = await attach(await until(async () => (await isolatedList()).find(item => item.url === site + '/nota'), 'página del segundo perfil'))
@@ -185,6 +197,9 @@ async function main() {
     await capture(shell, '04-descargas')
     await action(shell, 'route', 'settings')
     await capture(shell, '05-ajustes')
+    await shell.eval('document.querySelector("[data-action=setup-open]").click()')
+    await until(() => shell.eval('document.querySelector("#browser-setup").open'), 'asistente desde Configuración')
+    assert.equal(await shell.eval('document.querySelector("#setup-form [name=engine]").value'), 'Google')
     console.log(platform + ': dos ventanas con las mismas barras, pestaña extraída sin perder datos y cookies aisladas.')
   } finally {
     for (const socket of sockets) socket.close()

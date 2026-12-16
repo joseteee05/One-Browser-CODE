@@ -1,15 +1,21 @@
 """Install the APK, check browsing and preferences, and capture Android views."""
+from argparse import ArgumentParser
 from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 import re
 import subprocess
-import sys
 import threading
 import time
 from xml.etree import ElementTree
 
-output = Path(sys.argv[2])
+parser = ArgumentParser()
+parser.add_argument("apk")
+parser.add_argument("output", type=Path)
+parser.add_argument("previous_apk", nargs="?")
+parser.add_argument("--setup", action="store_true", help="Test the first-launch assistant before the upgrade")
+args = parser.parse_args()
+output = args.output
 output.mkdir(parents=True, exist_ok=True)
 package = "com.ione.onebrowser"
 
@@ -101,14 +107,43 @@ def photo(filename, label):
     (output / (filename + ".png")).write_bytes(adb("exec-out", "screencap", "-p", raw=True))
 
 
+def launch():
+    print(adb("shell", "am", "start", "-W", "-n", package + "/.BrowserActivity"), flush=True)
+
+
 adb("shell", "settings", "put", "global", "hide_error_dialogs", "1")
 adb("shell", "input", "keyevent", "KEYCODE_WAKEUP")
-if len(sys.argv) > 3:
-    adb("install", "-r", sys.argv[3])
-adb("install", "-r", sys.argv[1])
 adb("shell", "cmd", "uimode", "night", "no")
 adb("shell", "wm", "dismiss-keyguard")
-print(adb("shell", "am", "start", "-W", "-n", package + "/.BrowserActivity"), flush=True)
+if args.setup:
+    adb("install", "-r", args.apk)
+    launch()
+    photo("00-asistente", "Te damos la bienvenida a One Browser")
+    tap("Tema")
+    tap("Negro")
+    tap("Buscador")
+    tap("Google")
+    tap("Guardar y empezar")
+    locate("Accesos rápidos")
+    adb("shell", "am", "force-stop", package)
+    launch()
+    locate("Accesos rápidos")
+    tap("Menú")
+    tap("Ajustes")
+    locate("Apariencia · Negro")
+    tap("Asistente de configuración")
+    locate("Buscador · Google")
+    tap("Omitir")
+    locate("Apariencia · Negro")
+    adb("uninstall", package)
+if args.previous_apk:
+    adb("install", "-r", args.previous_apk)
+adb("install", "-r", args.apk)
+launch()
+if args.setup and not args.previous_apk:
+    skip = locate("Omitir", retries=2, required=False)
+    if skip:
+        adb("shell", "input", "tap", *skip)
 adb("shell", "am", "force-stop", "com.google.android.apps.nexuslauncher")
 photo("01-inicio-blanco", "Accesos rápidos")
 

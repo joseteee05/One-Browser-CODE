@@ -9,6 +9,8 @@ import android.app.role.RoleManager;
 import android.content.Context;
 import android.content.res.ColorStateList;
 import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.pm.PackageInfo;
 import android.database.Cursor;
 import android.graphics.Bitmap;
 import android.graphics.Color;
@@ -72,6 +74,8 @@ public final class BrowserActivity extends Activity {
     private int muted;
     private int selectedColor;
     private static final int PICK_WALLPAPER = 53;
+    private static final String SETUP_DONE = "initialSetupDone";
+    private static final BrowserOptions.Option[] SETUP_TOGGLES = {TOP_ADDRESS, RESTORE_TABS, HOME_SHORTCUTS};
     private static final String[] SEARCH_URLS = {"https://duckduckgo.com/?q=", "https://www.google.com/search?q=",
         "https://www.bing.com/search?q=", "https://search.brave.com/search?q=", "https://www.ecosia.org/search?q="};
     private static final String[] SHORTCUTS = {"YouTube", "Instagram", "TikTok", "Spotify", "Gmail", "Drive", "X", "Wikipedia"};
@@ -104,12 +108,36 @@ public final class BrowserActivity extends Activity {
     private EditText homeSearch;
     private ImageView backInToolbar;
     private String screen = "browser";
+    private Bundle setupDraft;
+    private String setupLink;
 
     @Override public void onCreate(Bundle state) {
         data = new MobileData(this);
         dark = data.usesDarkTheme(getResources().getConfiguration());
         setTheme(dark ? R.style.OneTheme : R.style.OneLightTheme);
         super.onCreate(state);
+        applyPalette();
+        profilesSupported = WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE);
+        profile = data.profile(profilesSupported ? data.preferences.getString("active", "default") : "default");
+        prefs = profileOptions(profile.id);
+        wallpaper = new HomeWallpaper(this);
+        wallpaperProfile = state == null ? null : state.getString("wallpaperProfile");
+        restoreTabs();
+        if (state != null) {
+            setupDraft = state.getBundle("setupDraft");
+            setupLink = state.getString("setupLink");
+        }
+        if (setupDraft != null || needsSetup()) {
+            if (state == null) deferSetupLink(getIntent());
+            showSetup(false);
+        } else {
+            if (state != null && "settings".equals(state.getString("screen"))) showSettings();
+            else showBrowser();
+            if (state == null) openIntent(getIntent());
+        }
+    }
+
+    private void applyPalette() {
         paper = dark ? 0xff0a0a0a : 0xffffffff;
         surfaceColor = dark ? 0xff191919 : 0xfff4f4f4;
         border = dark ? 0xff303030 : 0xffe6e6e6;
@@ -121,27 +149,32 @@ public final class BrowserActivity extends Activity {
         int lightBars = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
         WindowInsetsController bars = getWindow().getDecorView().getWindowInsetsController();
         if (bars != null) bars.setSystemBarsAppearance(dark ? 0 : lightBars, lightBars);
-        profilesSupported = WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE);
-        profile = data.profile(profilesSupported ? data.preferences.getString("active", "default") : "default");
-        prefs = profileOptions(profile.id);
-        wallpaper = new HomeWallpaper(this);
-        wallpaperProfile = state == null ? null : state.getString("wallpaperProfile");
-        restoreTabs();
-        if (state != null && "settings".equals(state.getString("screen"))) showSettings();
-        else showBrowser();
-        if (state == null) openIntent(getIntent());
+    }
+
+    private boolean needsSetup() {
+        if (data.preferences.getBoolean(SETUP_DONE, false)) return false;
+        PackageInfo info = packageInfo();
+        return info.firstInstallTime == info.lastUpdateTime;
+    }
+
+    private void deferSetupLink(Intent intent) {
+        Uri uri = intent.getData();
+        if (Intent.ACTION_VIEW.equals(intent.getAction()) && safeWeb(uri)) setupLink = uri.toString();
     }
 
     @Override protected void onSaveInstanceState(Bundle state) {
         state.putString("screen", screen);
         state.putString("wallpaperProfile", wallpaperProfile);
+        state.putBundle("setupDraft", setupDraft);
+        state.putString("setupLink", setupLink);
         super.onSaveInstanceState(state);
     }
 
     @Override public void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         setIntent(intent);
-        openIntent(intent);
+        if (setupDraft != null) deferSetupLink(intent);
+        else openIntent(intent);
     }
 
     private void openIntent(Intent intent) {
@@ -813,6 +846,7 @@ public final class BrowserActivity extends Activity {
     }
 
     private void back() {
+        if ("setup".equals(screen)) { finishSetup(false); return; }
         if ("setting-group".equals(screen)) { showAllSettings(); return; }
         if ("all-settings".equals(screen)) { showSettings(); return; }
         if (!"browser".equals(screen)) { showBrowser(); return; }
@@ -982,6 +1016,10 @@ public final class BrowserActivity extends Activity {
         if (request == 51 && result == RESULT_OK && value != null && value.getData() != null) {
             displayFile(value.getData(), "application/pdf");
         }
+        if (request == 52 && result == RESULT_OK) {
+            if (setupDraft != null) showSetup(false);
+            else if ("settings".equals(screen)) showSettings();
+        }
         if (request == PICK_WALLPAPER) {
             String id = wallpaperProfile;
             wallpaperProfile = null;
@@ -1055,13 +1093,8 @@ public final class BrowserActivity extends Activity {
         addCard(page, button("Apariencia · " + THEMES[data.themeChoice()], "Apariencia", false, this::chooseTheme), 50);
         wallpaperControls(page);
         addCard(page, button("Todos los ajustes", "Todos los ajustes", false, this::showAllSettings), 50);
-        RoleManager roles = getSystemService(RoleManager.class);
-        if (roles.isRoleAvailable(RoleManager.ROLE_BROWSER)) {
-            boolean current = roles.isRoleHeld(RoleManager.ROLE_BROWSER);
-            addCard(page, button(current ? "Navegador predeterminado ✓" : "Elegir navegador predeterminado",
-                "Navegador predeterminado", true,
-                () -> { if (!roles.isRoleHeld(RoleManager.ROLE_BROWSER)) startActivityForResult(roles.createRequestRoleIntent(RoleManager.ROLE_BROWSER), 52); }), 54);
-        }
+        addCard(page, button("Asistente de configuración", "Asistente de configuración", false, () -> showSetup(true)), 50);
+        addDefaultBrowserChoice(page);
         addCard(page, button("Perfiles locales", "Perfiles locales", false, this::showProfiles), 50);
         addCard(page, button("Limpiar historial", "Limpiar historial", false, () ->
             new AlertDialog.Builder(this).setTitle("¿Limpiar historial de " + profile.name + "?")
@@ -1073,6 +1106,96 @@ public final class BrowserActivity extends Activity {
         TextView company = label("iOne Spain Holding SL", 14, muted, false);
         company.setPadding(0, dp(18), 0, 0);
         page.addView(company);
+    }
+
+    private void addDefaultBrowserChoice(LinearLayout page) {
+        RoleManager roles = getSystemService(RoleManager.class);
+        if (roles.isRoleAvailable(RoleManager.ROLE_BROWSER)) {
+            boolean current = roles.isRoleHeld(RoleManager.ROLE_BROWSER);
+            addCard(page, button(current ? "Navegador predeterminado ✓" : "Elegir navegador predeterminado",
+                "Navegador predeterminado", true,
+                () -> { if (!roles.isRoleHeld(RoleManager.ROLE_BROWSER)) startActivityForResult(roles.createRequestRoleIntent(RoleManager.ROLE_BROWSER), 52); }), 54);
+        }
+    }
+
+    private void showSetup(boolean manual) {
+        if (setupDraft == null) {
+            setupDraft = new Bundle();
+            setupDraft.putBoolean("manual", manual);
+            setupDraft.putInt("theme", data.themeChoice());
+            setupDraft.putInt(SEARCH_ENGINE.name(), prefs.get(SEARCH_ENGINE));
+            for (BrowserOptions.Option option : SETUP_TOGGLES) setupDraft.putInt(option.name(), prefs.get(option));
+        }
+        layout("setup");
+        LinearLayout page = scroller();
+        ImageView mark = new ImageView(this);
+        mark.setImageResource(R.drawable.brand);
+        LinearLayout.LayoutParams markSize = new LinearLayout.LayoutParams(dp(64), dp(64));
+        markSize.gravity = Gravity.CENTER_HORIZONTAL;
+        markSize.topMargin = dp(8);
+        page.addView(mark, markSize);
+        TextView title = label("Te damos la bienvenida a One Browser", 26, ink, true);
+        title.setGravity(Gravity.CENTER);
+        title.setPadding(0, dp(12), 0, dp(5));
+        page.addView(title);
+        TextView subtitle = label("Elige tus preferencias para empezar a navegar.", 14, muted, false);
+        subtitle.setGravity(Gravity.CENTER);
+        subtitle.setPadding(0, 0, 0, dp(12));
+        page.addView(subtitle);
+        setupChoice(page, "Tema", "theme", THEMES);
+        setupChoice(page, SEARCH_ENGINE.title, SEARCH_ENGINE.name(), SEARCH_ENGINE.labels);
+        for (BrowserOptions.Option option : SETUP_TOGGLES) {
+            Switch toggle = new Switch(this);
+            toggle.setText(option.title);
+            toggle.setTextColor(ink);
+            toggle.setTextSize(15 * prefs.number(UI_TEXT) / 100f);
+            toggle.setPadding(dp(13), 0, dp(13), 0);
+            toggle.setBackground(surface(surfaceColor, 14, border));
+            toggle.setChecked(setupDraft.getInt(option.name()) == 1);
+            toggle.setOnCheckedChangeListener((view, checked) -> setupDraft.putInt(option.name(), checked ? 1 : 0));
+            addCard(page, toggle, 50);
+        }
+        addDefaultBrowserChoice(page);
+        LinearLayout actions = row();
+        addAction(actions, button("Omitir", "Omitir", false, () -> finishSetup(false)), 0);
+        addAction(actions, button("Guardar y empezar", "Guardar y empezar", true, () -> finishSetup(true)), 0);
+        dock.addView(actions);
+    }
+
+    private void setupChoice(LinearLayout page, String title, String key, String[] choices) {
+        int selectedChoice = setupDraft.getInt(key);
+        Button choice = button(title + " · " + choices[selectedChoice], title, false, () ->
+            new AlertDialog.Builder(this).setTitle(title)
+                .setSingleChoiceItems(choices, setupDraft.getInt(key), (dialog, selectedValue) -> {
+                    setupDraft.putInt(key, selectedValue);
+                    dialog.dismiss();
+                    showSetup(false);
+                }).setNegativeButton("Cancelar", null).show());
+        choice.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
+        choice.setPadding(dp(13), 0, dp(13), 0);
+        addCard(page, choice, 50);
+    }
+
+    private void finishSetup(boolean apply) {
+        if (setupDraft == null) return;
+        SharedPreferences.Editor edit = data.preferences.edit().putBoolean(SETUP_DONE, true);
+        if (apply) {
+            edit.putInt("theme", setupDraft.getInt("theme"));
+            prefs.set(edit, SEARCH_ENGINE, setupDraft.getInt(SEARCH_ENGINE.name()));
+            for (BrowserOptions.Option option : SETUP_TOGGLES) prefs.set(edit, option, setupDraft.getInt(option.name()));
+        }
+        edit.apply();
+        boolean manual = setupDraft.getBoolean("manual");
+        setupDraft = null;
+        dark = data.usesDarkTheme(getResources().getConfiguration());
+        setTheme(dark ? R.style.OneTheme : R.style.OneLightTheme);
+        applyPalette();
+        if (setupLink != null) {
+            Uri uri = Uri.parse(setupLink);
+            setupLink = null;
+            open(webAddress(uri), prefs.on(EXTERNAL_TAB));
+        } else if (manual) showSettings();
+        else showBrowser();
     }
 
     private void wallpaperControls(LinearLayout page) {
@@ -1200,8 +1323,12 @@ public final class BrowserActivity extends Activity {
     }
 
     private String getPackageInfoVersion() {
+        return packageInfo().versionName;
+    }
+
+    private PackageInfo packageInfo() {
         try {
-            return getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+            return getPackageManager().getPackageInfo(getPackageName(), 0);
         } catch (android.content.pm.PackageManager.NameNotFoundException impossible) {
             throw new IllegalStateException(impossible);
         }

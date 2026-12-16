@@ -77,6 +77,10 @@ elif [[ "$platform" == windows ]]; then
   cp "$work/app.asar" "$app/resources/app.asar"
   node packaging/fuses.mjs "$app/One Browser.exe"
   magick ui/brand.png -define icon:auto-resize=256,128,64,48,32,16 "$work/icon.ico"
+  magick ui/sunset.jpg -resize '164x314^' -gravity center -extent 164x314 -brightness-contrast '-24x-12' \
+    \( ui/brand.png -resize 78x78 \) -gravity north -geometry +0+54 -composite -alpha remove "BMP3:$work/welcome.bmp"
+  magick -size 150x57 gradient:'#211837-#523367' \( ui/brand.png -resize 39x39 \) \
+    -gravity east -geometry +12+0 -composite -alpha remove "BMP3:$work/header.bmp"
   python3 - "$app" "$work/remove.nsh" <<'PY'
 from pathlib import Path
 import sys
@@ -88,7 +92,9 @@ with result.open("w") as stream:
         print(f'  {verb} "$INSTDIR\\{name}"', file=stream)
 PY
   artifact="One-Browser-$version-Windows-x64-Setup.exe"
-  "${ONE_MAKENSIS:-makensis}" -V2 "-DOUTPUT=$work/$artifact" "-DSTAGE=$app" "-DICON=$work/icon.ico"     "-DVERSION=$version" "-DREMOVE_ITEMS=$work/remove.nsh" packaging/windows.nsi
+  "${ONE_MAKENSIS:-makensis}" -V2 "-DOUTPUT=$work/$artifact" "-DSTAGE=$app" "-DICON=$work/icon.ico" \
+    "-DVERSION=$version" "-DREMOVE_ITEMS=$work/remove.nsh" "-DWELCOME=$work/welcome.bmp" \
+    "-DHEADER=$work/header.bmp" packaging/windows.nsi
 else
   mkdir "$work/image"
   app="$work/image/One Browser.app"
@@ -114,8 +120,20 @@ PY
   if [[ $(uname -s) == Darwin ]]; then
     codesign --force --deep --sign - "$app"
     codesign --verify --deep --strict "$app"
-    ln -s /Applications "$work/image/Applications"
-    hdiutil create -quiet -volname 'One Browser' -srcfolder "$work/image" -format UDZO "$work/$artifact"
+    if command -v create-dmg >/dev/null; then
+      font=/System/Library/Fonts/Supplemental/Arial.ttf
+      magick ui/sunset.jpg -resize '640x380^' -gravity center -extent 640x380 -brightness-contrast '-35x-20' \
+        -font "$font" -fill white -gravity north -pointsize 30 -annotate +0+38 'Instala One Browser' \
+        -pointsize 17 -annotate +0+82 'Arrastra One Browser a Aplicaciones' \
+        -gravity center -stroke '#ffffffd0' -strokewidth 3 -fill none \
+        -draw 'line 295,228 345,228 line 334,217 345,228 line 334,239 345,228' "$work/background.png"
+      create-dmg --volname 'One Browser' --volicon "$work/OneBrowser.icns" --background "$work/background.png" \
+        --window-size 640 405 --icon-size 92 --icon 'One Browser.app' 165 228 --hide-extension 'One Browser.app' \
+        --app-drop-link 475 228 --no-internet-enable "$work/$artifact" "$work/image"
+    else
+      ln -s /Applications "$work/image/Applications"
+      hdiutil create -quiet -volname 'One Browser' -srcfolder "$work/image" -format UDZO "$work/$artifact"
+    fi
   else
     chmod -R a+rX "$app"
     "${ONE_RCODESIGN:-rcodesign}" sign --timestamp-url none "$app"

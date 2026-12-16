@@ -11,10 +11,12 @@
   <link rel="stylesheet" href="shortcut-brands.css">
   <link rel="stylesheet" href="chrome.css">
   <link rel="stylesheet" href="navigator.css">
+  <link rel="stylesheet" href="setup.css">
   <script src="app-catalog.js" defer></script>
   <script src="preferences.js" defer></script>
   <script src="liquid-glass.js" defer></script>
   <script src="premium.js" defer></script>
+  <script src="setup.js" defer></script>
   <script src="shell.js" defer></script>
 </head>
 <body>
@@ -47,5 +49,32 @@
   <img class="context-backdrop" alt="" hidden>
   <div id="context-menu" role="menu" aria-label="Menú contextual" hidden></div>
   <div id="toast" role="status" hidden></div>
+  <dialog id="browser-setup" aria-labelledby="setup-title">
+    <div class="setup-intro">
+      <img src="brand.png" alt="" width="64" height="64">
+      <h1 id="setup-title">Te damos la bienvenida a One Browser</h1>
+      <p>Elige tus preferencias para empezar a navegar.</p>
+    </div>
+    <form id="setup-form">
+      <fieldset>
+        <legend>Tema</legend>
+        <div id="setup-themes"></div>
+      </fieldset>
+      <div class="setup-selects">
+        <label>Motor de búsqueda<select name="engine"></select></label>
+        <label>Al abrir One Browser<select name="startupMode"></select></label>
+      </div>
+      <div class="setup-toggles">
+        <label><input type="checkbox" name="showShortcuts"> Mostrar accesos rápidos</label>
+        <label><input type="checkbox" name="shielding"> Bloquear rastreadores con One Shield</label>
+      </div>
+      <button type="button" class="setup-system" id="setup-default">Establecer como navegador predeterminado</button>
+      <p id="setup-status" role="status" hidden></p>
+      <div class="setup-actions">
+        <button type="button" id="setup-skip">Omitir</button>
+        <button type="submit" id="setup-start">Guardar y empezar</button>
+      </div>
+    </form>
+  </dialog>
 </body>
 </html>

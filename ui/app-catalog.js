@@ -28,6 +28,11 @@
   const shortcutRasterIcons = ['gmail', 'drive', 'tiktok']
 
   const releases = [
+    ['2026.0.34', ['Asistente de primera apertura para elegir el tema, el buscador y las preferencias iniciales.',
+      'Instalador de Windows con bienvenida y selección de carpeta. El DMG incluye una ventana de instalación personalizada.',
+      'El asistente se puede volver a abrir desde Configuración. Las actualizaciones conservan los ajustes guardados.']],
+    ['2026.0.33', ['Android incorpora 91 ajustes y permite elegir un fondo de Inicio por perfil.']],
+    ['2026.0.32', ['Android incorpora temas blanco y negro y una interfaz de navegación compacta.']],
     ['2026.0.31', ['La interfaz original de 2026.0.29 incorpora cristal translúcido en las barras, paneles y accesos.',
       'Ajustes de opacidad, desenfoque y brillo para las superficies de escritorio.',
       'El DMG se crea y se comprueba directamente en macOS.']],
