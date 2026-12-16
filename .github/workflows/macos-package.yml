@@ -1,0 +1,53 @@
+name: One Browser · DMG Apple Silicon
+on:
+  workflow_call:
+    inputs:
+      runner:
+        type: string
+        default: macos-26
+  workflow_dispatch:
+    inputs:
+      runner:
+        description: Versión de macOS en Apple Silicon
+        type: choice
+        default: macos-26
+        options: [macos-26, macos-15]
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ${{ inputs.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: ELECTRON_SKIP_BINARY_DOWNLOAD=1 npm ci
+      - run: brew install imagemagick create-dmg
+      - run: npm run build:mac
+      - name: Verificar el DMG y su registro como navegador
+        run: |
+          version=$(node -p 'require("./package.json").version')
+          dmg="dist/One-Browser-$version-macOS-arm64.dmg"
+          mount="$RUNNER_TEMP/one-browser-volume"
+          hdiutil verify "$dmg"
+          hdiutil attach -nobrowse -readonly -mountpoint "$mount" "$dmg"
+          trap 'hdiutil detach -quiet "$mount"' EXIT
+          test -s "$mount/.DS_Store"
+          test -s "$mount/.background/background.png"
+          app="$RUNNER_TEMP/One Browser.app"
+          ditto "$mount/One Browser.app" "$app"
+          codesign --verify --deep --strict "$app"
+          "$app/Contents/MacOS/one-default-browser" --register "$app"
+          ONE_PACKAGED=1 ONE_ELECTRON="$app/Contents/MacOS/One Browser" ONE_PHOTOS=dist/capturas npm run test:smoke
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mac-dmg
+          path: dist/*.dmg
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: capturas-mac
+          path: dist/capturas/*.png
