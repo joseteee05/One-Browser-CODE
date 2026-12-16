@@ -118,6 +118,10 @@ PY
   node packaging/fuses.mjs "$app/Contents/MacOS/One Browser"
   artifact="One-Browser-$version-macOS-arm64.dmg"
   if [[ $(uname -s) == Darwin ]]; then
+    helper="$app/Contents/MacOS/one-default-browser"
+    xcrun clang -arch arm64 -fobjc-arc -mmacosx-version-min=13.0 -framework AppKit -framework CoreServices \
+      packaging/mac-default-browser.m -o "$helper"
+    codesign --force --sign - "$helper"
     codesign --force --deep --sign - "$app"
     codesign --verify --deep --strict "$app"
     if command -v create-dmg >/dev/null; then

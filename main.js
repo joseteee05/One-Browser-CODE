@@ -9,7 +9,7 @@ const os = require('node:os')
 const path = require('node:path')
 const { pathToFileURL } = require('node:url')
 const { randomUUID } = require('node:crypto')
-const { spawn } = require('node:child_process')
+const { execFile, spawn } = require('node:child_process')
 const { routes, defaultsShortcuts, usesDefaultShortcuts, httpURL, systemOpenTarget, navigationTarget, searchQuery, webSearchURL, localSearch, shortcutURL, cleanURL, isTracker } = require('./browser-core')
 const { loginFields, translatedPageURL, fillLogin } = require('./browser-tools')
 const { localProfiles } = require('./browser-profiles')
@@ -51,6 +51,7 @@ let store
 let storePath
 let saveTimer
 let quitting = false
+let macDefaultPending = false
 const weatherRefreshInterval = 30 * 60 * 1000
 const weatherRetryInterval = 5 * 60 * 1000
 let weatherRequest, weatherRetryAt = 0
@@ -329,6 +330,19 @@ async function defaultBrowserSettings(ctx) {
     }
   }
   if (process.platform === 'darwin') {
+    if (macDefaultPending) return { message: 'Confirma tu elección en macOS.' }
+    const executableDirectory = path.dirname(process.execPath)
+    const helper = path.join(executableDirectory, 'one-default-browser')
+    const bundle = path.resolve(executableDirectory, '..', '..')
+    macDefaultPending = true
+    let status
+    try {
+      status = await new Promise(resolve => {
+        execFile(helper, ['--set-default', bundle], { timeout: 125000 }, error => resolve(error?.code ?? 0))
+      })
+    } finally { macDefaultPending = false }
+    if (await updateDefaultBrowser(ctx)) return { message: 'One Browser es tu navegador predeterminado.' }
+    if (status === 2) return { message: 'Se ha conservado tu navegador predeterminado.' }
     try {
       await shell.openExternal('x-apple.systempreferences:com.apple.Desktop-Settings.extension')
       return { message: 'Elige One Browser en Navegador web por omisión.' }

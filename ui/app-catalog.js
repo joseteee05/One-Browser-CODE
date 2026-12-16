@@ -28,6 +28,7 @@
   const shortcutRasterIcons = ['gmail', 'drive', 'tiktok']
 
   const releases = [
+    ['2026.0.36', ['One Browser se registra en macOS para abrir enlaces HTTP y HTTPS. La elección como navegador predeterminado se confirma en el sistema.']],
     ['2026.0.35', ['Los controles de pantalla completa de macOS se muestran a la izquierda.',
       'Cada perfil puede tener una foto elegida desde el dispositivo. Se muestra en la barra y en la gestión de perfiles.']],
     ['2026.0.34', ['Asistente de primera apertura para elegir el tema, el buscador y las preferencias iniciales.',

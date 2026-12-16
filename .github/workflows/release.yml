@@ -33,6 +33,7 @@ jobs:
           app="$RUNNER_TEMP/One Browser.app"
           ditto "$mount/One Browser.app" "$app"
           codesign --verify --deep --strict "$app"
+          "$app/Contents/MacOS/one-default-browser" --register "$app"
           ONE_PACKAGED=1 ONE_ELECTRON="$app/Contents/MacOS/One Browser" ONE_PHOTOS=dist/capturas npm run test:smoke
       - uses: actions/upload-artifact@v4
         with:

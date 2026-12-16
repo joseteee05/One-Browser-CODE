@@ -18,9 +18,12 @@ info.update(CFBundleName="One Browser", CFBundleDisplayName="One Browser",
             NSMicrophoneUsageDescription="Permite usar el micrófono en sitios que autorices.",
             CFBundleURLTypes=[{"CFBundleURLName": "com.ione.onebrowser.web",
                                "CFBundleTypeRole": "Viewer", "CFBundleURLSchemes": ["http", "https"]}],
-            CFBundleDocumentTypes=[{"CFBundleTypeName": "Documentos web y PDF",
+            CFBundleDocumentTypes=[{"CFBundleTypeName": "Documentos web",
+                                    "CFBundleTypeRole": "Viewer", "LSHandlerRank": "Default",
+                                    "LSItemContentTypes": ["public.html", "public.xhtml"]},
+                                   {"CFBundleTypeName": "Documentos PDF",
                                     "CFBundleTypeRole": "Viewer", "LSHandlerRank": "Alternate",
-                                    "LSItemContentTypes": ["public.html", "com.adobe.pdf"]}])
+                                    "LSItemContentTypes": ["com.adobe.pdf"]}])
 file.write_bytes(plistlib.dumps(info, sort_keys=False))
 for helper in (root / "Frameworks").glob("*.app"):
     metadata = helper / "Contents" / "Info.plist"
