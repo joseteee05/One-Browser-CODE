@@ -44,11 +44,12 @@ jobs:
             any(startswith("desktop (windows-latest, windows,")))'
           mac=$(gh run view "$MAC_RUN" --json workflowName,headSha,conclusion)
           echo "$mac" | jq -e '.workflowName == "One Browser · DMG Apple Silicon" and .conclusion == "success"'
-          for run in "$desktop" "$mac"; do
-            sha=$(jq -er .headSha <<< "$run")
-            git diff --exit-code "$sha" HEAD -- . ':(exclude).github/workflows' \
-              ':(exclude)packaging/publish-release.sh' ':(exclude)packaging/cross-build.sh' ':(exclude)packaging/macos-background.jpg'
-          done
+          desktop_sha=$(jq -er .headSha <<< "$desktop")
+          mac_sha=$(jq -er .headSha <<< "$mac")
+          git diff --exit-code "$desktop_sha" HEAD -- . ':(exclude).github/workflows' \
+            ':(exclude)packaging/publish-release.sh' ':(exclude)packaging/cross-build.sh' \
+            ':(exclude)packaging/macos-background.jpg' ':(exclude)packaging/mac-default-browser.m'
+          git diff --exit-code "$mac_sha" HEAD -- . ':(exclude).github/workflows' ':(exclude)packaging/publish-release.sh'
       - uses: actions/checkout@v4
         with:
           ref: instaladores

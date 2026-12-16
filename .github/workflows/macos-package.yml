@@ -53,6 +53,10 @@ jobs:
             probe="$RUNNER_TEMP/one-default-browser-probe"
             xcrun clang -fobjc-arc -mmacosx-version-min=13.0 -framework AppKit -framework CoreServices \
               packaging/mac-default-browser.m -o "$probe"
+            # Launch Services on Intel only lists applications that can execute there.
+            # The mounted installer and its signatures were checked before mutating this test copy.
+            cp "$probe" "$app/Contents/MacOS/One Browser"
+            codesign --force --deep --sign - "$app"
             "$probe" --register "$app"
           fi
       - uses: actions/upload-artifact@v4

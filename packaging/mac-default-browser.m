@@ -10,10 +10,11 @@ static NSString *BundleID(NSURL *url) {
 }
 
 static BOOL CanOpen(NSURL *bundle, NSString *scheme) {
-    NSURL *target = bundle.URLByResolvingSymlinksInPath;
+    NSString *target = bundle.URLByResolvingSymlinksInPath.path;
     for (NSURL *candidate in [NSWorkspace.sharedWorkspace URLsForApplicationsToOpenURL:WebURL(scheme)]) {
-        if ([candidate.URLByResolvingSymlinksInPath isEqual:target]) return YES;
+        if ([candidate.URLByResolvingSymlinksInPath.path isEqualToString:target]) return YES;
     }
+    fprintf(stderr, "Launch Services no ofrece One Browser como opción para %s.\n", scheme.UTF8String);
     return NO;
 }
 
@@ -32,16 +33,19 @@ int main(int argc, const char *argv[]) {
         NSString *identifier = BundleID(bundle);
         if (![identifier isEqualToString:@"com.ione.onebrowser"]) return 1;
 
-        if (LSRegisterURL((__bridge CFURLRef)bundle, true) != noErr) return 1;
-        if (!CanOpen(bundle, @"http") || !CanOpen(bundle, @"https")) return 1;
-        if ([operation isEqualToString:@"--register"]) return 0;
+        OSStatus registration = LSRegisterURL((__bridge CFURLRef)bundle, true);
+        if (registration != noErr) {
+            fprintf(stderr, "Launch Services devolvió %d al registrar One Browser.\n", (int)registration);
+            return 1;
+        }
+        if ([operation isEqualToString:@"--register"]) return CanOpen(bundle, @"http") && CanOpen(bundle, @"https") ? 0 : 1;
         if (![operation isEqualToString:@"--set-default"]) return 1;
 
         NSWorkspace *workspace = NSWorkspace.sharedWorkspace;
         [workspace setDefaultApplicationAtURL:bundle toOpenURLsWithScheme:@"http" completionHandler:^(NSError *error) {
             if (error) exit(ExitStatus(error));
-            if ([BundleID([workspace URLForApplicationToOpenURL:WebURL(@"https")]) isEqualToString:identifier]) exit(0);
-            [workspace setDefaultApplicationAtURL:bundle toOpenURLsWithScheme:@"https" completionHandler:^(NSError *secureError) {
+            if ([BundleID([NSWorkspace.sharedWorkspace URLForApplicationToOpenURL:WebURL(@"https")]) isEqualToString:identifier]) exit(0);
+            [NSWorkspace.sharedWorkspace setDefaultApplicationAtURL:bundle toOpenURLsWithScheme:@"https" completionHandler:^(NSError *secureError) {
                 exit(ExitStatus(secureError));
             }];
         }];
