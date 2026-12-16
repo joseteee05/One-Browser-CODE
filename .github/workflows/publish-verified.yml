@@ -1,0 +1,55 @@
+name: One Browser · Publicar verificaciones separadas
+on:
+  workflow_dispatch:
+    inputs:
+      platforms_run:
+        description: Ejecución con las comprobaciones de Windows, Linux y Android
+        required: true
+        type: string
+      mac_run:
+        description: Ejecución con el DMG verificado
+        required: true
+        type: string
+permissions:
+  actions: read
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Comprobar los resultados y el código de los instaladores
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PLATFORMS_RUN: ${{ inputs.platforms_run }}
+          MAC_RUN: ${{ inputs.mac_run }}
+        run: |
+          test "$PLATFORMS_RUN" -gt 0
+          test "$MAC_RUN" -gt 0
+          desktop=$(gh run view "$PLATFORMS_RUN" --json workflowName,headSha,jobs)
+          echo "$desktop" | jq -e '.workflowName == "One Browser · Compilar y verificar instaladores" and
+            ([.jobs[] | select(.conclusion == "success") | .name] |
+            any(. == "android") and any(startswith("desktop (ubuntu-latest, linux,")) and
+            any(startswith("desktop (windows-latest, windows,")))'
+          mac=$(gh run view "$MAC_RUN" --json workflowName,headSha,conclusion)
+          echo "$mac" | jq -e '.workflowName == "One Browser · DMG Apple Silicon" and .conclusion == "success"'
+          for run in "$desktop" "$mac"; do
+            sha=$(jq -er .headSha <<< "$run")
+            git diff --exit-code "$sha" HEAD -- . ':(exclude).github/workflows' ':(exclude)packaging/publish-release.sh'
+          done
+      - uses: actions/checkout@v4
+        with:
+          ref: instaladores
+          path: installers
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.mac_run }}
+          name: mac-dmg
+          path: installers
+      - name: Publicar los cuatro instaladores verificados
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash packaging/publish-release.sh
