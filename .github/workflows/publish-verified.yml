@@ -16,7 +16,16 @@ permissions:
 jobs:
   publish:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
+      - name: Esperar la comprobación del DMG
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          MAC_RUN: ${{ inputs.mac_run }}
+        run: |
+          test "$MAC_RUN" -gt 0
+          gh run watch "$MAC_RUN" --exit-status --interval 20
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
