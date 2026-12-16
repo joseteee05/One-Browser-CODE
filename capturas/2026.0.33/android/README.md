@@ -8,3 +8,4 @@ Capturas del APK en un Pixel 7 emulado con Android 15.
 - [Selector de apariencia](04-apariencia.png)
 - [Inicio negro](05-inicio-negro.png)
 - [91 ajustes en ocho secciones](06-ajustes.png)
+- [Inicio con una foto elegida desde Android](07-fondo-personalizado.png)
