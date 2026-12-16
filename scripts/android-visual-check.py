@@ -62,7 +62,7 @@ def local_page():
             worker.join()
 
 
-def locate(*titles, retries=10, required=True, by_suffix=False):
+def locate(*titles, retries=10, required=True, document=False):
     destination = "/data/local/tmp/one-layout.xml"
     tree = None
     for _ in range(retries):
@@ -74,7 +74,10 @@ def locate(*titles, retries=10, required=True, by_suffix=False):
         tree = ElementTree.fromstring(adb("shell", "cat", destination))
         for node in tree.iter("node"):
             labels = (node.get("text", ""), node.get("content-desc", ""))
-            if any(label.endswith(titles) if by_suffix else label in titles for label in labels):
+            if document:
+                # DocumentsUI describes the row as «name, size, date» in grid view.
+                labels = tuple(re.sub(r"^\d+-", "", label.split(", ", 1)[0]) for label in labels)
+            if any(label in titles for label in labels):
                 bounds = list(map(int, re.findall(r"\d+", node.get("bounds", ""))))
                 if len(bounds) == 4 and bounds[0] < bounds[2] and bounds[1] < bounds[3]:
                     return str((bounds[0] + bounds[2]) // 2), str((bounds[1] + bounds[3]) // 2)
@@ -160,11 +163,11 @@ with local_page() as address:
     tap("Ajustes")
     tap("Fondo de Inicio")
     names = ("OneBrowser-fondo.jpg", "OneBrowser-fondo")
-    position = locate(*names, retries=2, required=False, by_suffix=True)
+    position = locate(*names, retries=2, required=False, document=True)
     if not position:
         adb("shell", "input", "tap", *locate("Show roots", "Mostrar raíces", "Open from", "Abrir desde"))
         adb("shell", "input", "tap", *locate("Downloads", "Descargas"))
-        position = locate(*names, by_suffix=True)
+        position = locate(*names, document=True)
     adb("shell", "input", "tap", *position)
     locate("Quitar fondo de Inicio")
     tap("Inicio")
