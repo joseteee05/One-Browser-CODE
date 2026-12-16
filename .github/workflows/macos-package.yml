@@ -24,13 +24,13 @@ jobs:
           node-version: 24
           cache: npm
       - run: ELECTRON_SKIP_BINARY_DOWNLOAD=1 npm ci
-      - name: Preparar herramientas del DMG
-        env:
-          HOMEBREW_NO_AUTO_UPDATE: '1'
-          HOMEBREW_NO_INSTALL_CLEANUP: '1'
-        run: |
-          command -v magick || brew install imagemagick
-          command -v create-dmg || brew install create-dmg
+      - uses: actions/checkout@v4
+        with:
+          repository: create-dmg/create-dmg
+          ref: a2b71d0fda6d0df2a86dc7f67082d4d73e84c59f
+          path: packaging-tools/create-dmg
+          persist-credentials: false
+      - run: echo "$GITHUB_WORKSPACE/packaging-tools/create-dmg" >> "$GITHUB_PATH"
       - run: npm run build:mac
       - name: Verificar el DMG y su registro como navegador
         run: |
@@ -41,7 +41,7 @@ jobs:
           hdiutil attach -nobrowse -readonly -mountpoint "$mount" "$dmg"
           trap 'hdiutil detach -quiet "$mount"' EXIT
           test -s "$mount/.DS_Store"
-          test -s "$mount/.background/background.png"
+          test -s "$mount/.background/macos-background.jpg"
           app="$RUNNER_TEMP/One Browser.app"
           ditto "$mount/One Browser.app" "$app"
           codesign --verify --deep --strict "$app"

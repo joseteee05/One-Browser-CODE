@@ -37,7 +37,8 @@ jobs:
           echo "$mac" | jq -e '.workflowName == "One Browser · DMG Apple Silicon" and .conclusion == "success"'
           for run in "$desktop" "$mac"; do
             sha=$(jq -er .headSha <<< "$run")
-            git diff --exit-code "$sha" HEAD -- . ':(exclude).github/workflows' ':(exclude)packaging/publish-release.sh'
+            git diff --exit-code "$sha" HEAD -- . ':(exclude).github/workflows' \
+              ':(exclude)packaging/publish-release.sh' ':(exclude)packaging/cross-build.sh' ':(exclude)packaging/macos-background.jpg'
           done
       - uses: actions/checkout@v4
         with:

@@ -99,7 +99,13 @@ else
   mkdir "$work/image"
   app="$work/image/One Browser.app"
   mv "$work/runtime/Electron.app" "$app"
-  for size in 128 256 512; do magick ui/brand.png -resize "${size}x$size" "$work/icon-$size.png"; done
+  for size in 128 256 512; do
+    if [[ $(uname -s) == Darwin ]]; then
+      sips -s format png -z "$size" "$size" ui/brand.png --out "$work/icon-$size.png" >/dev/null
+    else
+      magick ui/brand.png -resize "${size}x$size" "$work/icon-$size.png"
+    fi
+  done
   python3 - "$work" <<'PY'
 import struct
 import sys
@@ -125,13 +131,7 @@ PY
     codesign --force --deep --sign - "$app"
     codesign --verify --deep --strict "$app"
     if command -v create-dmg >/dev/null; then
-      font=/System/Library/Fonts/Supplemental/Arial.ttf
-      magick ui/sunset.jpg -resize '640x380^' -gravity center -extent 640x380 -brightness-contrast '-35x-20' \
-        -font "$font" -fill white -gravity north -pointsize 30 -annotate +0+38 'Instala One Browser' \
-        -pointsize 17 -annotate +0+82 'Arrastra One Browser a Aplicaciones' \
-        -gravity center -stroke '#ffffffd0' -strokewidth 3 -fill none \
-        -draw 'line 295,228 345,228 line 334,217 345,228 line 334,239 345,228' "$work/background.png"
-      create-dmg --volname 'One Browser' --volicon "$work/OneBrowser.icns" --background "$work/background.png" \
+      create-dmg --volname 'One Browser' --volicon "$work/OneBrowser.icns" --background "$project/packaging/macos-background.jpg" \
         --window-size 640 405 --icon-size 92 --icon 'One Browser.app' 165 228 --hide-extension 'One Browser.app' \
         --app-drop-link 475 228 --no-internet-enable "$work/$artifact" "$work/image"
     else
