@@ -16,7 +16,7 @@ El selector de perfiles permite editar el nombre y el color y abrir perfiles en 
 
 ## Android
 
-Android tiene barra fija al navegar, pestañas en cuadrícula y temas blanco y negro en **Ajustes → Apariencia**. La versión de Android se define en `mobile/version.txt`.
+En Android puedes elegir el tema blanco o negro en **Ajustes → Apariencia** y una imagen propia en **Ajustes → Fondo de Inicio**. El fondo se guarda por perfil. En **Ajustes → Todos los ajustes** están las opciones de interfaz, Inicio, navegación, pestañas, lectura, sitios, privacidad y descargas. La versión del APK se define en `mobile/version.txt`.
 
 En el menú inferior encontrarás las descargas, los marcadores, el historial, el lector PDF y los ajustes. El sistema gestiona las descargas y permite elegir One Browser como navegador predeterminado. Para navegar con perfiles separados, el dispositivo necesita una versión de Android System WebView compatible con múltiples perfiles. El APK requiere Android 11 o posterior.
 

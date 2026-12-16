@@ -59,9 +59,9 @@ def local_page():
             worker.join()
 
 
-def locate(title):
+def locate(*titles, retries=10):
     destination = "/data/local/tmp/one-layout.xml"
-    for _ in range(10):
+    for _ in range(retries):
         adb("shell", "rm", "-f", destination)
         result = adb("shell", "uiautomator", "dump", destination)
         if "dumped" not in result:
@@ -69,13 +69,13 @@ def locate(title):
             continue
         tree = ElementTree.fromstring(adb("shell", "cat", destination))
         for node in tree.iter("node"):
-            if title in (node.get("text"), node.get("content-desc")):
+            if node.get("text") in titles or node.get("content-desc") in titles:
                 bounds = list(map(int, re.findall(r"\d+", node.get("bounds", ""))))
                 if len(bounds) == 4 and bounds[0] < bounds[2] and bounds[1] < bounds[3]:
                     return str((bounds[0] + bounds[2]) // 2), str((bounds[1] + bounds[3]) // 2)
         time.sleep(0.5)
     print(adb("logcat", "-d", "-s", "AndroidRuntime:E")[-3000:])
-    raise RuntimeError(f"No se encontró {title!r}")
+    raise RuntimeError(f"No se encontró {titles!r}")
 
 
 def tap(title):
@@ -126,3 +126,33 @@ with local_page() as address:
     tap("Descargas")
     tap("Actualizar")
     locate("cuaderno.txt · Completada")
+
+
+    tap("Volver al navegador")
+    top_address = int(locate("Dirección o búsqueda")[1])
+    tap("Menú")
+    tap("Ajustes")
+    tap("Todos los ajustes")
+    photo("06-ajustes", "Visualización de sitios")
+    tap("Interfaz")
+    tap("Barra de direcciones arriba")
+    for _ in range(3):
+        tap("Volver al navegador")
+    bottom_address = int(locate("Dirección o búsqueda")[1])
+    assert bottom_address > top_address + 100, (top_address, bottom_address)
+
+    adb("push", "ui/alpine.jpg", "/sdcard/Download/OneBrowser-fondo.jpg")
+    adb("shell", "am", "broadcast", "-a", "android.intent.action.MEDIA_SCANNER_SCAN_FILE",
+        "-d", "file:///sdcard/Download/OneBrowser-fondo.jpg")
+    tap("Menú")
+    tap("Ajustes")
+    tap("Fondo de Inicio")
+    try:
+        adb("shell", "input", "tap", *locate("OneBrowser-fondo.jpg", retries=2))
+    except RuntimeError:
+        adb("shell", "input", "tap", *locate("Show roots", "Mostrar raíces", "Open from", "Abrir desde"))
+        adb("shell", "input", "tap", *locate("Downloads", "Descargas"))
+        tap("OneBrowser-fondo.jpg")
+    locate("Quitar fondo de Inicio")
+    tap("Inicio")
+    photo("07-fondo-personalizado", "Accesos rápidos")

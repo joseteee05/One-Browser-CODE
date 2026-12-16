@@ -1,5 +1,7 @@
 package com.ione.onebrowser;
 
+import static com.ione.onebrowser.BrowserOptions.Option.*;
+
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.app.DownloadManager;
@@ -8,6 +10,7 @@ import android.content.Context;
 import android.content.res.ColorStateList;
 import android.content.Intent;
 import android.database.Cursor;
+import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
@@ -28,8 +31,11 @@ import android.webkit.CookieManager;
 import android.webkit.URLUtil;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
+import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.ArrayAdapter;
+import android.widget.AutoCompleteTextView;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.FrameLayout;
@@ -37,17 +43,23 @@ import android.widget.ImageView;
 import android.widget.PopupMenu;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
+import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.webkit.ProfileStore;
+import androidx.webkit.WebSettingsCompat;
 import androidx.webkit.WebViewCompat;
 import androidx.webkit.WebViewFeature;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+import java.io.IOException;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.Locale;
 
 public final class BrowserActivity extends Activity {
@@ -59,7 +71,9 @@ public final class BrowserActivity extends Activity {
     private int ink;
     private int muted;
     private int selectedColor;
-    private static final int TAB_LIMIT = 24;
+    private static final int PICK_WALLPAPER = 53;
+    private static final String[] SEARCH_URLS = {"https://duckduckgo.com/?q=", "https://www.google.com/search?q=",
+        "https://www.bing.com/search?q=", "https://search.brave.com/search?q=", "https://www.ecosia.org/search?q="};
     private static final String[] SHORTCUTS = {"YouTube", "Instagram", "TikTok", "Spotify", "Gmail", "Drive", "X", "Wikipedia"};
     private static final int[] ICONS = {R.drawable.site_youtube, R.drawable.site_instagram, R.drawable.site_tiktok,
         R.drawable.site_spotify, R.drawable.site_gmail, R.drawable.site_drive, R.drawable.site_x, R.drawable.site_wikipedia};
@@ -74,6 +88,10 @@ public final class BrowserActivity extends Activity {
     }
 
     private MobileData data;
+    private BrowserOptions prefs;
+    private HomeWallpaper wallpaper;
+    private final ExecutorService wallpaperIo = Executors.newSingleThreadExecutor();
+    private String wallpaperProfile;
     private MobileData.Profile profile;
     private final ArrayList<Tab> tabs = new ArrayList<>();
     private int selected;
@@ -81,7 +99,9 @@ public final class BrowserActivity extends Activity {
     private FrameLayout content;
     private LinearLayout root;
     private LinearLayout dock;
+    private ScrollView pageScroll;
     private EditText address;
+    private EditText homeSearch;
     private ImageView backInToolbar;
     private String screen = "browser";
 
@@ -103,6 +123,9 @@ public final class BrowserActivity extends Activity {
         if (bars != null) bars.setSystemBarsAppearance(dark ? 0 : lightBars, lightBars);
         profilesSupported = WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE);
         profile = data.profile(profilesSupported ? data.preferences.getString("active", "default") : "default");
+        prefs = profileOptions(profile.id);
+        wallpaper = new HomeWallpaper(this);
+        wallpaperProfile = state == null ? null : state.getString("wallpaperProfile");
         restoreTabs();
         if (state != null && "settings".equals(state.getString("screen"))) showSettings();
         else showBrowser();
@@ -111,6 +134,7 @@ public final class BrowserActivity extends Activity {
 
     @Override protected void onSaveInstanceState(Bundle state) {
         state.putString("screen", screen);
+        state.putString("wallpaperProfile", wallpaperProfile);
         super.onSaveInstanceState(state);
     }
 
@@ -122,7 +146,7 @@ public final class BrowserActivity extends Activity {
 
     private void openIntent(Intent intent) {
         Uri uri = intent.getData();
-        if (Intent.ACTION_VIEW.equals(intent.getAction()) && safeWeb(uri)) open(uri.toString(), true);
+        if (Intent.ACTION_VIEW.equals(intent.getAction()) && safeWeb(uri)) open(webAddress(uri), prefs.on(EXTERNAL_TAB));
     }
 
     private static boolean safeWeb(Uri uri) {
@@ -132,14 +156,22 @@ public final class BrowserActivity extends Activity {
 
     private String key(String name) { return profile.id + "." + name; }
 
+    private BrowserOptions profileOptions(String id) { return new BrowserOptions(data.preferences, id); }
+
+    private String webAddress(Uri uri) {
+        return prefs.on(HTTPS_FIRST) && "http".equalsIgnoreCase(uri.getScheme())
+            ? uri.buildUpon().scheme("https").build().toString() : uri.toString();
+    }
+
     private void restoreTabs() {
-        JSONArray urls = data.array(key("tabs"));
-        for (int i = 0; i < Math.min(urls.length(), TAB_LIMIT); i++) {
+        JSONArray urls = prefs.on(RESTORE_TABS) ? data.array(key("tabs")) : new JSONArray();
+        for (int i = 0; i < Math.min(urls.length(), 36); i++) {
             String url = urls.optString(i);
             if (url.isEmpty() || safeWeb(Uri.parse(url))) tabs.add(new Tab(url));
         }
         if (tabs.isEmpty()) tabs.add(new Tab(""));
-        selected = Math.max(0, Math.min(tabs.size() - 1, data.preferences.getInt(key("selected"), 0)));
+        selected = prefs.on(RESTORE_SELECTION)
+            ? Math.max(0, Math.min(tabs.size() - 1, data.preferences.getInt(key("selected"), 0))) : 0;
     }
 
     private void saveTabs() {
@@ -154,7 +186,7 @@ public final class BrowserActivity extends Activity {
     private GradientDrawable surface(int color, int radius, int stroke) {
         GradientDrawable shape = new GradientDrawable();
         shape.setColor(color);
-        shape.setCornerRadius(dp(radius));
+        shape.setCornerRadius(dp(prefs.on(SQUARE_CORNERS) ? Math.min(4, radius) : radius));
         if (stroke != 0) shape.setStroke(dp(1), stroke);
         return shape;
     }
@@ -198,7 +230,7 @@ public final class BrowserActivity extends Activity {
     private TextView label(String value, int size, int color, boolean bold) {
         TextView view = new TextView(this);
         view.setText(value);
-        view.setTextSize(size);
+        view.setTextSize(size * prefs.number(UI_TEXT) / 100f);
         view.setTextColor(color);
         if (bold) view.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
         return view;
@@ -208,7 +240,7 @@ public final class BrowserActivity extends Activity {
         Button view = new Button(this);
         view.setAllCaps(false);
         view.setText(text);
-        view.setTextSize(15);
+        view.setTextSize(15 * prefs.number(UI_TEXT) / 100f);
         view.setTextColor(tint ? paper : ink);
         view.setContentDescription(description);
         view.setBackground(pressable(tint ? ink : surfaceColor, 16, tint ? 0 : border));
@@ -234,7 +266,10 @@ public final class BrowserActivity extends Activity {
     private void layout(String name) {
         screen = name;
         address = null;
+        homeSearch = null;
+        pageScroll = null;
         backInToolbar = null;
+        muted = prefs.on(STRONG_CONTRAST) ? ink : (dark ? 0xffb4b4b4 : 0xff5d5d5d);
         root = column();
         root.setFocusableInTouchMode(true);
         root.setBackgroundColor(paper);
@@ -266,15 +301,16 @@ public final class BrowserActivity extends Activity {
                 WebView web = tabs.get(selected).web;
                 if (web != null) web.reload();
             });
-            top.addView(reloadInToolbar, new LinearLayout.LayoutParams(dp(44), dp(44)));
-            root.addView(top, 0);
+            if (prefs.on(SHOW_RELOAD)) top.addView(reloadInToolbar, new LinearLayout.LayoutParams(dp(44), dp(44)));
+            if (prefs.on(TOP_ADDRESS)) root.addView(top, 0);
+            else dock.addView(top);
         }
 
         LinearLayout controls = row();
-        controls.setBackground(surface(surfaceColor, 24, border));
+        controls.setBackground(surface(surfaceColor, 24, prefs.on(DOCK_BORDER) ? border : 0));
         controls.setPadding(dp(5), dp(3), dp(5), dp(3));
         dockItem(controls, R.drawable.nav_home, "Inicio",
-            screen.equals("browser") && tabs.get(selected).url.isEmpty(), view -> home());
+            screen.equals("browser") && tabs.get(selected).url.isEmpty(), view -> { if (prefs.on(HOME_NEW_TAB) && !tabs.get(selected).url.isEmpty()) newTab(); else home(); });
         dockItem(controls, R.drawable.nav_tabs, "Pestañas", screen.equals("tabs"), view -> showTabs());
         dockItem(controls, R.drawable.nav_bookmark, "Biblioteca",
             screen.equals("bookmarks") || screen.equals("history") || screen.equals("downloads"),
@@ -291,40 +327,49 @@ public final class BrowserActivity extends Activity {
         item.setFocusable(true);
         item.setSelected(selectedItem);
         item.setOnClickListener(action);
-        if (glyph == R.drawable.nav_tabs) {
+        if (glyph == R.drawable.nav_tabs && prefs.on(TAB_COUNT)) {
             TextView count = label(String.valueOf(tabs.size()), 12, ink, true);
             count.setGravity(Gravity.CENTER);
             count.setBackground(surface(Color.TRANSPARENT, 5, ink));
             item.addView(count, new LinearLayout.LayoutParams(dp(23), dp(21)));
         } else {
-            item.addView(icon(glyph, ink), new LinearLayout.LayoutParams(dp(21), dp(21)));
+            int size = dp(prefs.number(ICON_SIZE));
+            item.addView(icon(glyph, ink), new LinearLayout.LayoutParams(size, size));
         }
         TextView caption = label(name, 10, selectedItem ? ink : muted, selectedItem);
         caption.setGravity(Gravity.CENTER);
-        item.addView(caption);
-        controls.addView(item, new LinearLayout.LayoutParams(0, dp(52), 1));
+        if (prefs.on(DOCK_LABELS)) item.addView(caption);
+        controls.addView(item, new LinearLayout.LayoutParams(0, dp(prefs.number(DOCK_HEIGHT)), 1));
     }
 
     private LinearLayout searchField(boolean currentPage) {
         LinearLayout bar = row();
         bar.setPadding(dp(currentPage ? 7 : 11), dp(2), dp(4), dp(2));
         bar.setBackground(surface(surfaceColor, 23, border));
-        EditText field = new EditText(this);
-        field.setTextSize(15);
+        AutoCompleteTextView field = new AutoCompleteTextView(this);
+        field.setTextSize(15 * prefs.number(UI_TEXT) / 100f);
         field.setTextColor(ink);
         field.setHintTextColor(muted);
         field.setHint("Busca o escribe una URL");
         field.setContentDescription("Dirección o búsqueda");
         field.setSingleLine(true);
-        field.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
-        field.setImeOptions(EditorInfo.IME_ACTION_GO);
-        field.setSelectAllOnFocus(true);
+        field.setInputType(InputType.TYPE_CLASS_TEXT | (prefs.on(SEARCH_KEYBOARD)
+            ? InputType.TYPE_TEXT_FLAG_AUTO_CORRECT : InputType.TYPE_TEXT_VARIATION_URI));
+        int imeFlags = prefs.on(PRIVATE_KEYBOARD) ? EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING : 0;
+        field.setImeOptions(EditorInfo.IME_ACTION_GO | imeFlags);
+        field.setSelectAllOnFocus(prefs.on(SELECT_ADDRESS));
+        configureSuggestions(field);
         field.setPadding(dp(6), 0, dp(5), 0);
         field.setBackgroundColor(Color.TRANSPARENT);
         if (currentPage) {
             address = field;
-            field.setText(tabs.get(selected).url);
-        }
+            field.setText(displayAddress(tabs.get(selected).url));
+            if (prefs.on(SHORT_ADDRESS)) field.setOnFocusChangeListener((view, focused) -> {
+                String url = tabs.get(selected).url;
+                field.setText(focused ? url : displayAddress(url), false);
+                if (focused && prefs.on(SELECT_ADDRESS)) field.selectAll();
+            });
+        } else homeSearch = field;
         Runnable submit = () -> {
             String value = field.getText().toString().trim();
             if (value.isEmpty()) return;
@@ -341,7 +386,7 @@ public final class BrowserActivity extends Activity {
         });
         bar.addView(icon(R.drawable.nav_search, muted), new LinearLayout.LayoutParams(dp(20), dp(20)));
         bar.addView(field, new LinearLayout.LayoutParams(0, dp(currentPage ? 42 : 48), 1));
-        if (!currentPage) {
+        if (!currentPage || prefs.on(ADDRESS_GO)) {
             ImageView submitButton = iconButton(R.drawable.nav_go, "Buscar", view -> submit.run());
             submitButton.setColorFilter(paper);
             submitButton.setBackground(pressable(ink, 20, 0));
@@ -350,17 +395,44 @@ public final class BrowserActivity extends Activity {
         return bar;
     }
 
+    private String displayAddress(String url) {
+        String host = Uri.parse(url).getHost();
+        return prefs.on(SHORT_ADDRESS) && host != null ? host : url;
+    }
+
+    private void configureSuggestions(AutoCompleteTextView field) {
+        int source = prefs.get(ADDRESS_SUGGESTIONS);
+        if (source == 0) return;
+        LinkedHashSet<String> urls = new LinkedHashSet<>();
+        if (source == 1 || source == 3) addSuggestions(urls, data.array(key("history")));
+        if (source == 2 || source == 3) addSuggestions(urls, data.array(key("bookmarks")));
+        field.setThreshold(prefs.number(SUGGESTION_THRESHOLD));
+        field.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_dropdown_item_1line, new ArrayList<>(urls)));
+        field.setOnItemClickListener((parent, view, index, id) -> {
+            ((InputMethodManager) getSystemService(INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(field.getWindowToken(), 0);
+            navigate(String.valueOf(parent.getItemAtPosition(index)));
+        });
+    }
+
+    private void addSuggestions(LinkedHashSet<String> suggestions, JSONArray entries) {
+        for (int i = 0; i < entries.length() && suggestions.size() < prefs.number(SUGGESTION_COUNT); i++) {
+            JSONObject item = entries.optJSONObject(i);
+            String url = item == null ? "" : item.optString("url");
+            if (safeWeb(Uri.parse(url))) suggestions.add(url);
+        }
+    }
+
     private void navigate(String value) {
         Uri uri = Uri.parse(value);
         if (uri.getScheme() == null && !value.contains(" ") && (value.contains(".") || value.startsWith("localhost"))) {
             uri = Uri.parse("https://" + value);
         }
-        if (safeWeb(uri)) open(uri.toString(), false);
-        else open("https://duckduckgo.com/?q=" + Uri.encode(value), false);
+        if (safeWeb(uri)) open(webAddress(uri), false);
+        else open(SEARCH_URLS[prefs.get(SEARCH_ENGINE)] + Uri.encode(value), false);
     }
 
     private void open(String url, boolean newTab) {
-        if (newTab && !tabs.get(selected).url.isEmpty() && tabs.size() < TAB_LIMIT) {
+        if (newTab && !tabs.get(selected).url.isEmpty() && tabs.size() < prefs.number(TAB_LIMIT)) {
             tabs.add(new Tab(url));
             selected = tabs.size() - 1;
         }
@@ -391,24 +463,30 @@ public final class BrowserActivity extends Activity {
         String profileId = profile.id;
         WebView web = new WebView(this);
         if (!MobileData.DEFAULT.equals(profileId)) WebViewCompat.setProfile(web, profileId);
-        web.getSettings().setJavaScriptEnabled(true);
-        web.getSettings().setDomStorageEnabled(true);
+        applyWebOptions(web);
         web.getSettings().setAllowFileAccess(false);
         web.getSettings().setAllowContentAccess(false);
         web.getSettings().setSafeBrowsingEnabled(true);
         web.getSettings().setMixedContentMode(android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         web.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
-                return !safeWeb(request.getUrl());
+                Uri uri = request.getUrl();
+                if (!safeWeb(uri)) return true;
+                String destination = webAddress(uri);
+                if (request.isForMainFrame() && "GET".equals(request.getMethod()) && !destination.equals(uri.toString())) {
+                    view.loadUrl(destination);
+                    return true;
+                }
+                return false;
             }
 
             @Override public void onPageFinished(WebView view, String url) {
                 if (!tabs.contains(tab) || !profile.id.equals(profileId) || !safeWeb(Uri.parse(url))) return;
                 tab.url = url;
                 tab.title = view.getTitle() == null ? url : view.getTitle();
-                data.remember(profileId + ".history", url, tab.title, 150);
+                if (prefs.on(SAVE_HISTORY)) data.remember(profileId + ".history", url, tab.title, prefs.number(HISTORY_LIMIT));
                 saveTabs();
-                if (tabs.get(selected) == tab && address != null && !address.hasFocus()) address.setText(url);
+                if (tabs.get(selected) == tab && address != null && !address.hasFocus()) address.setText(displayAddress(url));
             }
         });
         web.setWebChromeClient(new WebChromeClient() {
@@ -420,6 +498,52 @@ public final class BrowserActivity extends Activity {
         tab.web = web;
     }
 
+    private static final int[] CACHE_MODES = {WebSettings.LOAD_DEFAULT, WebSettings.LOAD_CACHE_ELSE_NETWORK, WebSettings.LOAD_NO_CACHE};
+
+    private void applyWebOptions(WebView web) {
+        WebSettings settings = web.getSettings();
+        settings.setJavaScriptEnabled(prefs.on(JAVASCRIPT));
+        settings.setDomStorageEnabled(prefs.on(DOM_STORAGE));
+        settings.setUseWideViewPort(prefs.on(WIDE_VIEWPORT));
+        settings.setLoadWithOverviewMode(prefs.on(FIT_PAGE));
+        settings.setSupportZoom(prefs.on(PINCH_ZOOM) || prefs.on(ZOOM_CONTROLS));
+        settings.setBuiltInZoomControls(prefs.on(PINCH_ZOOM) || prefs.on(ZOOM_CONTROLS));
+        settings.setDisplayZoomControls(prefs.on(ZOOM_CONTROLS));
+        settings.setLoadsImagesAutomatically(prefs.on(IMAGES));
+        settings.setBlockNetworkImage(!prefs.on(REMOTE_IMAGES));
+        settings.setMediaPlaybackRequiresUserGesture(!prefs.on(AUTOPLAY));
+        String userAgent = WebSettings.getDefaultUserAgent(this);
+        if (prefs.on(DESKTOP_SITE)) userAgent = userAgent.replaceFirst("\\(Linux; Android[^)]*\\)", "(X11; Linux x86_64)")
+            .replace(" Mobile", "").replace(" Version/4.0", "");
+        settings.setUserAgentString(userAgent);
+        settings.setTextZoom(prefs.number(TEXT_ZOOM));
+        settings.setDefaultFontSize(prefs.number(DEFAULT_FONT_SIZE));
+        settings.setMinimumFontSize(prefs.number(MINIMUM_FONT_SIZE));
+        settings.setDefaultFixedFontSize(prefs.number(FIXED_FONT_SIZE));
+        settings.setMinimumLogicalFontSize(prefs.number(LOGICAL_FONT_SIZE));
+        settings.setStandardFontFamily(prefs.label(STANDARD_FONT));
+        settings.setFixedFontFamily(prefs.label(FIXED_FONT));
+        settings.setSansSerifFontFamily(prefs.label(SANS_FONT));
+        settings.setSerifFontFamily(prefs.label(SERIF_FONT));
+        settings.setLayoutAlgorithm(prefs.on(AUTO_TEXT) ? WebSettings.LayoutAlgorithm.TEXT_AUTOSIZING : WebSettings.LayoutAlgorithm.NORMAL);
+        settings.setDefaultTextEncodingName(prefs.label(ENCODING));
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.ALGORITHMIC_DARKENING)) {
+            WebSettingsCompat.setAlgorithmicDarkeningAllowed(settings, dark && prefs.on(DARK_PAGES));
+        }
+        web.setVerticalScrollBarEnabled(prefs.on(SCROLL_VERTICAL));
+        web.setHorizontalScrollBarEnabled(prefs.on(SCROLL_HORIZONTAL));
+        web.setScrollbarFadingEnabled(prefs.on(SCROLL_FADE));
+        web.setOverScrollMode(prefs.on(OVERSCROLL) ? View.OVER_SCROLL_IF_CONTENT_SCROLLS : View.OVER_SCROLL_NEVER);
+        CookieManager cookies = cookieManager(web, profile.id);
+        cookies.setAcceptCookie(prefs.on(COOKIES));
+        cookies.setAcceptThirdPartyCookies(web, prefs.on(COOKIES) && prefs.on(THIRD_PARTY_COOKIES));
+        settings.setCacheMode(CACHE_MODES[prefs.get(CACHE_MODE)]);
+    }
+
+    private CookieManager cookieManager(WebView web, String profileId) {
+        return MobileData.DEFAULT.equals(profileId) ? CookieManager.getInstance() : WebViewCompat.getProfile(web).getCookieManager();
+    }
+
     private void updateWebToolbar(Tab tab) {
         if (backInToolbar == null || tab.web == null) return;
         backInToolbar.setAlpha(tab.web.canGoBack() ? 1f : .65f);
@@ -427,87 +551,141 @@ public final class BrowserActivity extends Activity {
 
     private LinearLayout scroller() {
         ScrollView scroll = new ScrollView(this);
+        pageScroll = scroll;
         scroll.setFillViewport(true);
         scroll.setVerticalScrollBarEnabled(false);
         LinearLayout page = column();
-        page.setPadding(dp(20), dp(15), dp(20), dp(16));
+        int padding = dp(prefs.number(PAGE_PADDING));
+        page.setPadding(padding, dp(15), padding, dp(16));
         scroll.addView(page);
         content.addView(scroll);
         return page;
     }
 
     private void showHome() {
+        displayWallpaper();
         LinearLayout page = scroller();
         LinearLayout header = row();
-        TextView profileName = label(profile.name, 14, muted, false);
+        TextView profileName = label(prefs.on(HOME_PROFILE) ? profile.name : "", 14, muted, false);
         profileName.setSingleLine(true);
         profileName.setEllipsize(TextUtils.TruncateAt.END);
         header.addView(profileName, new LinearLayout.LayoutParams(0, -2, 1));
-        addAction(header, button(initial(profile.name), "Perfiles", false, this::showProfiles), 44);
-        page.addView(header);
+        if (prefs.on(HOME_AVATAR)) addAction(header, button(initial(profile.name), "Perfiles", false, this::showProfiles), 44);
+        if (prefs.on(HOME_PROFILE) || prefs.on(HOME_AVATAR)) page.addView(header);
 
-        LinearLayout wordmark = column();
-        wordmark.setGravity(Gravity.CENTER);
-        wordmark.setPadding(0, dp(22), 0, dp(22));
-        ImageView logo = new ImageView(this);
-        logo.setImageResource(R.drawable.brand);
-        logo.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        wordmark.addView(logo, new LinearLayout.LayoutParams(dp(63), dp(63)));
-        TextView name = label("One Browser", 30, ink, true);
-        name.setGravity(Gravity.CENTER);
-        name.setPadding(0, dp(8), 0, 0);
-        wordmark.addView(name);
-        page.addView(wordmark, new LinearLayout.LayoutParams(-1, -2));
+        if (prefs.on(HOME_LOGO) || prefs.on(HOME_TITLE)) {
+            LinearLayout wordmark = column();
+            wordmark.setGravity(Gravity.CENTER);
+            wordmark.setPadding(0, dp(22), 0, dp(22));
+            if (prefs.on(HOME_LOGO)) {
+                ImageView logo = new ImageView(this);
+                logo.setImageResource(R.drawable.brand);
+                logo.setScaleType(ImageView.ScaleType.FIT_CENTER);
+                wordmark.addView(logo, new LinearLayout.LayoutParams(dp(63), dp(63)));
+            }
+            if (prefs.on(HOME_TITLE)) {
+                TextView name = label("One Browser", 30, ink, true);
+                name.setGravity(Gravity.CENTER);
+                name.setPadding(0, dp(8), 0, 0);
+                wordmark.addView(name);
+            }
+            page.addView(wordmark, new LinearLayout.LayoutParams(-1, -2));
+        }
 
-        page.addView(searchField(false), new LinearLayout.LayoutParams(-1, -2));
+        if (prefs.on(HOME_SEARCH)) page.addView(searchField(false), new LinearLayout.LayoutParams(-1, -2));
+        if (prefs.on(HOME_SHORTCUTS)) showShortcuts(page);
+        if (prefs.on(HOME_RECENT)) showRecentPages(page);
+    }
+
+    private void showShortcuts(LinearLayout page) {
         TextView quickTitle = label("Accesos rápidos", 15, ink, true);
         quickTitle.setPadding(0, dp(24), 0, dp(3));
         page.addView(quickTitle);
-        for (int line = 0; line < 2; line++) {
+        int columns = prefs.number(SHORTCUT_COLUMNS);
+        int amount = prefs.number(SHORTCUT_COUNT);
+        for (int first = 0; first < amount; first += columns) {
             LinearLayout group = row();
-            for (int i = line * 4; i < line * 4 + 4; i++) {
-                final int index = i;
-                LinearLayout shortcut = column();
-                shortcut.setGravity(Gravity.CENTER);
-                shortcut.setBackground(pressable(Color.TRANSPARENT, 18, 0));
-                ImageView mark = new ImageView(this);
-                mark.setImageResource(ICONS[i]);
-                mark.setScaleType(ImageView.ScaleType.FIT_CENTER);
-                mark.setPadding(dp(8), dp(8), dp(8), dp(8));
-                mark.setBackground(surface(surfaceColor, 17, border));
-                shortcut.addView(mark, new LinearLayout.LayoutParams(dp(46), dp(46)));
-                TextView title = label(SHORTCUTS[i], 11, ink, false);
-                title.setGravity(Gravity.CENTER);
-                title.setSingleLine(true);
-                title.setPadding(0, dp(4), 0, 0);
-                shortcut.addView(title);
-                shortcut.setContentDescription(SHORTCUTS[i]);
-                shortcut.setFocusable(true);
-                shortcut.setOnClickListener(view -> open(URLS[index], false));
-                group.addView(shortcut, new LinearLayout.LayoutParams(0, dp(72), 1));
+            for (int i = first; i < first + columns; i++) {
+                group.addView(i < amount ? shortcut(i) : new View(this), new LinearLayout.LayoutParams(0, dp(72), 1));
             }
             addCard(page, group, 72);
         }
+    }
 
-        JSONObject latest = data.array(key("history")).optJSONObject(0);
-        String url = latest == null ? "" : latest.optString("url");
-        if (safeWeb(Uri.parse(url))) {
-            TextView heading = label("Continuar navegando", 15, ink, true);
-            heading.setPadding(0, dp(18), 0, dp(2));
-            page.addView(heading);
-            String title = latest.optString("title", url);
-            Button resume = button(title + "  ↗", title, false, () -> open(url, false));
-            resume.setSingleLine(true);
-            resume.setEllipsize(TextUtils.TruncateAt.END);
-            addCard(page, resume, 51);
+    private View shortcut(int index) {
+        LinearLayout shortcut = column();
+        shortcut.setGravity(Gravity.CENTER);
+        shortcut.setBackground(pressable(Color.TRANSPARENT, 18, 0));
+        ImageView mark = new ImageView(this);
+        mark.setImageResource(ICONS[index]);
+        mark.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        mark.setPadding(dp(8), dp(8), dp(8), dp(8));
+        mark.setBackground(surface(surfaceColor, 17, border));
+        shortcut.addView(mark, new LinearLayout.LayoutParams(dp(46), dp(46)));
+        if (prefs.on(SHORTCUT_LABELS)) {
+            TextView title = label(SHORTCUTS[index], 11, ink, false);
+            title.setGravity(Gravity.CENTER);
+            title.setSingleLine(true);
+            title.setEllipsize(TextUtils.TruncateAt.END);
+            title.setPadding(0, dp(4), 0, 0);
+            shortcut.addView(title);
         }
+        shortcut.setContentDescription(SHORTCUTS[index]);
+        shortcut.setFocusable(true);
+        shortcut.setOnClickListener(view -> open(URLS[index], false));
+        return shortcut;
+    }
+
+    private void showRecentPages(LinearLayout page) {
+        JSONArray history = data.array(key("history"));
+        if (history.length() == 0) return;
+        TextView heading = label("Continuar navegando", 15, ink, true);
+        heading.setPadding(0, dp(18), 0, dp(2));
+        page.addView(heading);
+        for (int i = 0; i < Math.min(history.length(), prefs.number(RECENT_COUNT)); i++) {
+            JSONObject item = history.optJSONObject(i);
+            String url = item == null ? "" : item.optString("url");
+            Uri uri = Uri.parse(url);
+            if (!safeWeb(uri)) continue;
+            String title = item.optString("title", url);
+            String text = prefs.on(RECENT_DOMAIN) ? title + "\n" + uri.getHost() : title;
+            Button resume = button(text + "  ↗", title, false, () -> open(url, false));
+            resume.setMaxLines(prefs.on(RECENT_DOMAIN) ? 2 : 1);
+            resume.setEllipsize(TextUtils.TruncateAt.END);
+            addCard(page, resume, prefs.on(RECENT_DOMAIN) ? 62 : 51);
+        }
+    }
+
+    private void displayWallpaper() {
+        String id = profile.id;
+        if (!wallpaper.exists(id)) return;
+        FrameLayout container = content;
+        ImageView image = new ImageView(this);
+        image.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        image.setAlpha(prefs.number(WALLPAPER_OPACITY) / 100f);
+        image.setScaleType(prefs.get(WALLPAPER_FIT) == 1 ? ImageView.ScaleType.FIT_CENTER : ImageView.ScaleType.CENTER_CROP);
+        container.addView(image, 0, new FrameLayout.LayoutParams(-1, -1));
+        wallpaperIo.execute(() -> {
+            try {
+                Bitmap bitmap = wallpaper.read(id);
+                runOnUiThread(() -> {
+                    if (isDestroyed() || content != container) {
+                        if (bitmap != null) bitmap.recycle();
+                        return;
+                    }
+                    image.setImageBitmap(bitmap);
+                });
+            } catch (IOException ignored) {
+                // A missing image leaves the theme color visible.
+            }
+        });
     }
 
     private LinearLayout page(String id, String heading, String subtitle) {
         layout(id);
         LinearLayout page = scroller();
         LinearLayout header = row();
-        addAction(header, button("‹", "Volver al navegador", false, this::showBrowser), 44);
+        addAction(header, button("‹", "Volver al navegador", false, this::back), 44);
         TextView title = label(heading, 26, ink, true);
         header.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
         page.addView(header);
@@ -523,17 +701,19 @@ public final class BrowserActivity extends Activity {
     private void showTabs() {
         LinearLayout page = page("tabs", "Pestañas", profile.name);
         addCard(page, button("+ Nueva pestaña", "Nueva pestaña", true, this::newTab), 46);
-        for (int i = 0; i < tabs.size(); i += 2) {
-            LinearLayout pair = row();
-            pair.addView(tabTile(i), new LinearLayout.LayoutParams(0, -1, 1));
-            if (i + 1 < tabs.size()) {
-                LinearLayout.LayoutParams right = new LinearLayout.LayoutParams(0, -1, 1);
-                right.setMarginStart(dp(10));
-                pair.addView(tabTile(i + 1), right);
-            } else {
-                pair.addView(new View(this), new LinearLayout.LayoutParams(0, -1, 1));
+        if (prefs.on(CLOSE_ALL_ACTION)) addCard(page, button("Cerrar todas", "Cerrar todas", false, this::closeAllTabs), 46);
+        int columns = prefs.number(TAB_COLUMNS);
+        boolean reverse = prefs.on(REVERSE_TABS);
+        for (int first = 0; first < tabs.size(); first += columns) {
+            LinearLayout row = row();
+            for (int slot = 0; slot < columns; slot++) {
+                int position = first + slot;
+                int index = reverse ? tabs.size() - 1 - position : position;
+                LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, -1, 1);
+                if (slot != 0) params.setMarginStart(dp(10));
+                row.addView(position < tabs.size() ? tabTile(index) : new View(this), params);
             }
-            addCard(page, pair, 133);
+            addCard(page, row, 133);
         }
     }
 
@@ -554,15 +734,15 @@ public final class BrowserActivity extends Activity {
         ImageView site = new ImageView(this);
         if (tab.web != null && tab.web.getFavicon() != null) site.setImageBitmap(tab.web.getFavicon());
         else site.setImageResource(R.drawable.brand);
-        head.addView(site, new LinearLayout.LayoutParams(dp(23), dp(23)));
+        if (prefs.on(TAB_ICON)) head.addView(site, new LinearLayout.LayoutParams(dp(23), dp(23)));
         head.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1));
-        ImageView close = iconButton(R.drawable.nav_close, "Cerrar " + tab.title, view -> closeTab(index));
+        ImageView close = iconButton(R.drawable.nav_close, "Cerrar " + tab.title, view -> requestCloseTab(index));
         head.addView(close, new LinearLayout.LayoutParams(dp(44), dp(44)));
         card.addView(head);
         TextView host = label(tab.url.isEmpty() ? "One Browser" : Uri.parse(tab.url).getHost(), 11, muted, false);
         host.setSingleLine(true);
         host.setEllipsize(TextUtils.TruncateAt.END);
-        card.addView(host);
+        if (prefs.on(TAB_DOMAIN)) card.addView(host);
         TextView title = label(tab.title, 15, ink, true);
         title.setMaxLines(2);
         title.setEllipsize(TextUtils.TruncateAt.END);
@@ -571,7 +751,7 @@ public final class BrowserActivity extends Activity {
     }
 
     private void newTab() {
-        if (tabs.size() >= TAB_LIMIT) {
+        if (tabs.size() >= prefs.number(TAB_LIMIT)) {
             note("Cierra una pestaña para abrir otra.");
             return;
         }
@@ -579,6 +759,33 @@ public final class BrowserActivity extends Activity {
         selected = tabs.size() - 1;
         saveTabs();
         showBrowser();
+        if (prefs.on(FOCUS_NEW_TAB) && homeSearch != null) {
+            homeSearch.requestFocus();
+            ((InputMethodManager) getSystemService(INPUT_METHOD_SERVICE)).showSoftInput(homeSearch, InputMethodManager.SHOW_IMPLICIT);
+        }
+    }
+
+    private void requestCloseTab(int index) {
+        if (!prefs.on(CONFIRM_TAB_CLOSE)) {
+            closeTab(index);
+            return;
+        }
+        new AlertDialog.Builder(this).setTitle("¿Cerrar esta pestaña?")
+            .setNegativeButton("Cancelar", null)
+            .setPositiveButton("Cerrar", (dialog, button) -> closeTab(index)).show();
+    }
+
+    private void closeAllTabs() {
+        new AlertDialog.Builder(this).setTitle("¿Cerrar todas las pestañas?")
+            .setNegativeButton("Cancelar", null)
+            .setPositiveButton("Cerrar todas", (dialog, button) -> {
+                for (Tab tab : tabs) removeWeb(tab);
+                tabs.clear();
+                tabs.add(new Tab(""));
+                selected = 0;
+                saveTabs();
+                showBrowser();
+            }).show();
     }
 
     private void closeTab(int index) {
@@ -606,6 +813,8 @@ public final class BrowserActivity extends Activity {
     }
 
     private void back() {
+        if ("setting-group".equals(screen)) { showAllSettings(); return; }
+        if ("all-settings".equals(screen)) { showSettings(); return; }
         if (!"browser".equals(screen)) { showBrowser(); return; }
         Tab tab = tabs.get(selected);
         if (tab.web != null && tab.web.canGoBack()) tab.web.goBack();
@@ -618,6 +827,20 @@ public final class BrowserActivity extends Activity {
     private void menu(View anchor) {
         PopupMenu options = new PopupMenu(this, anchor, Gravity.END);
         options.getMenu().add("Nueva pestaña").setOnMenuItemClickListener(item -> { newTab(); return true; });
+        if (!prefs.on(HOME_SEARCH) && tabs.get(selected).url.isEmpty()) {
+            options.getMenu().add("Buscar").setOnMenuItemClickListener(item -> {
+                EditText query = new EditText(this);
+                query.setSingleLine(true);
+                query.setHint("Busca o escribe una URL");
+                new AlertDialog.Builder(this).setTitle("Buscar en la web").setView(query)
+                    .setNegativeButton("Cancelar", null)
+                    .setPositiveButton("Buscar", (dialog, button) -> {
+                        String value = query.getText().toString().trim();
+                        if (!value.isEmpty()) navigate(value);
+                    }).show();
+                return true;
+            });
+        }
         if (!tabs.get(selected).url.isEmpty()) {
             options.getMenu().add("Adelante").setOnMenuItemClickListener(item -> {
                 WebView web = tabs.get(selected).web;
@@ -661,7 +884,7 @@ public final class BrowserActivity extends Activity {
             if (item == null) continue;
             String url = item.optString("url");
             Button entry = button(item.optString("title", url), "Abrir " + item.optString("title", url), false,
-                () -> { if (safeWeb(Uri.parse(url))) open(url, true); });
+                () -> { if (safeWeb(Uri.parse(url))) open(url, !"bookmarks".equals(type) || prefs.on(BOOKMARK_TAB)); });
             entry.setSingleLine(true);
             entry.setEllipsize(TextUtils.TruncateAt.END);
             entry.setOnLongClickListener(view -> {
@@ -676,23 +899,40 @@ public final class BrowserActivity extends Activity {
     private void startDownload(WebView web, String profileId, String url, String agent, String disposition, String mime) {
         Uri uri = Uri.parse(url);
         if (!safeWeb(uri)) { note("Este enlace no admite descargas directas."); return; }
-        String filename = URLUtil.guessFileName(url, disposition, mime).replaceAll("[^\\p{L}\\p{N}._ -]", "_");
+        String proposed = URLUtil.guessFileName(url, disposition, mime).replaceAll("[^\\p{L}\\p{N}._ -]", "_");
+        String filename = proposed.equals(".") || proposed.equals("..") || proposed.trim().isEmpty() ? "archivo" : proposed;
+        BrowserOptions options = profileOptions(profileId);
+        Runnable enqueue = () -> enqueueDownload(web, profileId, uri, filename, agent, mime, options);
+        if (options.on(CONFIRM_DOWNLOAD)) {
+            new AlertDialog.Builder(this).setTitle("¿Descargar " + filename + "?")
+                .setNegativeButton("Cancelar", null)
+                .setPositiveButton("Descargar", (dialog, button) -> enqueue.run()).show();
+        } else enqueue.run();
+    }
+
+    private void enqueueDownload(WebView web, String profileId, Uri uri, String filename, String agent, String mime,
+            BrowserOptions options) {
+        String savedName = options.on(DOWNLOAD_TIMESTAMP) ? System.currentTimeMillis() + "-" + filename : filename;
+        String relativePath = options.on(DOWNLOAD_SUBDIR) ? "One Browser/" + savedName : savedName;
         try {
             DownloadManager.Request request = new DownloadManager.Request(uri)
                 .setTitle(filename)
-                .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-                .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, System.currentTimeMillis() + "-" + filename);
+                .setAllowedOverMetered(options.on(METERED_DOWNLOAD))
+                .setAllowedOverRoaming(options.on(ROAMING_DOWNLOAD))
+                .setNotificationVisibility(options.on(DOWNLOAD_NOTIFICATION)
+                    ? DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED : DownloadManager.Request.VISIBILITY_VISIBLE)
+                .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, relativePath);
             if (mime != null) request.setMimeType(mime);
             if (agent != null) request.addRequestHeader("User-Agent", agent);
-            CookieManager cookies = MobileData.DEFAULT.equals(profileId) ? CookieManager.getInstance()
-                : WebViewCompat.getProfile(web).getCookieManager();
-            String cookie = cookies.getCookie(url);
+            String cookie = cookieManager(web, profileId).getCookie(uri.toString());
             if (cookie != null) request.addRequestHeader("Cookie", cookie);
             long id = getSystemService(DownloadManager.class).enqueue(request);
-            JSONArray ids = data.array(profileId + ".downloads");
-            ids.put(id);
-            data.put(profileId + ".downloads", ids);
-            note("Descarga iniciada");
+            if (options.on(SAVE_DOWNLOADS)) {
+                JSONArray ids = data.array(profileId + ".downloads");
+                ids.put(id);
+                data.put(profileId + ".downloads", ids);
+            }
+            if (options.on(DOWNLOAD_TOAST)) note("Descarga iniciada");
         } catch (RuntimeException error) { note("No se pudo iniciar la descarga."); }
     }
 
@@ -700,23 +940,31 @@ public final class BrowserActivity extends Activity {
         LinearLayout page = page("downloads", "Descargas", profile.name);
         DownloadManager manager = getSystemService(DownloadManager.class);
         JSONArray ids = data.array(key("downloads"));
-        if (ids.length() == 0) page.addView(label("Las descargas de este perfil aparecerán aquí.", 15, muted, false));
-        for (int i = ids.length() - 1; i >= 0; i--) {
-            long id = ids.optLong(i, -1);
+        int visible = 0;
+        boolean newestFirst = prefs.on(DOWNLOAD_NEWEST);
+        for (int position = 0; position < ids.length() && visible < prefs.number(DOWNLOAD_LIMIT); position++) {
+            int index = newestFirst ? ids.length() - position - 1 : position;
+            long id = ids.optLong(index, -1);
             if (id < 0) continue;
             try (Cursor cursor = manager.query(new DownloadManager.Query().setFilterById(id))) {
                 if (cursor == null || !cursor.moveToFirst()) continue;
                 String name = cursor.getString(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_TITLE));
                 int status = cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS));
-                String state = status == DownloadManager.STATUS_SUCCESSFUL ? "Completada"
-                    : status == DownloadManager.STATUS_FAILED ? "Fallida" : "En curso";
-                addCard(page, button(name + " · " + state, "Abrir " + name, false, () -> {
+                boolean completed = status == DownloadManager.STATUS_SUCCESSFUL;
+                boolean failed = status == DownloadManager.STATUS_FAILED;
+                if (prefs.on(DOWNLOAD_ACTIVE) && (completed || failed)) continue;
+                String state = completed ? "Completada" : failed ? "Fallida" : "En curso";
+                String text = prefs.on(DOWNLOAD_STATUS) ? name + " · " + state : name;
+                addCard(page, button(text, "Abrir " + name, false, () -> {
                     Uri uri = manager.getUriForDownloadedFile(id);
                     if (uri == null) { showDownloads(); return; }
                     displayFile(uri, manager.getMimeTypeForDownloadedFile(id));
                 }), 54);
+                visible++;
             }
         }
+        if (visible == 0) page.addView(label(prefs.on(DOWNLOAD_ACTIVE)
+            ? "No hay descargas en curso." : "Las descargas de este perfil aparecerán aquí.", 15, muted, false));
         if (ids.length() != 0) addCard(page, button("Actualizar", "Actualizar descargas", false, this::showDownloads), 44);
     }
 
@@ -733,6 +981,11 @@ public final class BrowserActivity extends Activity {
         super.onActivityResult(request, result, value);
         if (request == 51 && result == RESULT_OK && value != null && value.getData() != null) {
             displayFile(value.getData(), "application/pdf");
+        }
+        if (request == PICK_WALLPAPER) {
+            String id = wallpaperProfile;
+            wallpaperProfile = null;
+            if (id != null && result == RESULT_OK && value != null && value.getData() != null) saveWallpaper(id, value.getData());
         }
     }
 
@@ -760,6 +1013,7 @@ public final class BrowserActivity extends Activity {
             for (Tab tab : tabs) removeWeb(tab);
             tabs.clear();
             profile = target;
+            prefs = profileOptions(profile.id);
             data.preferences.edit().putString("active", profile.id).apply();
             restoreTabs();
         }
@@ -790,6 +1044,7 @@ public final class BrowserActivity extends Activity {
                 try {
                     ProfileStore.getInstance().deleteProfile(entry.id);
                     data.deleteProfile(entry.id);
+                    wallpaperIo.execute(() -> wallpaper.delete(entry.id));
                     showProfiles();
                 } catch (IllegalStateException error) { note("Cierra One Browser y vuelve a intentarlo."); }
             }).show();
@@ -798,6 +1053,8 @@ public final class BrowserActivity extends Activity {
     private void showSettings() {
         LinearLayout page = page("settings", "Ajustes", "One Browser · " + getPackageInfoVersion());
         addCard(page, button("Apariencia · " + THEMES[data.themeChoice()], "Apariencia", false, this::chooseTheme), 50);
+        wallpaperControls(page);
+        addCard(page, button("Todos los ajustes", "Todos los ajustes", false, this::showAllSettings), 50);
         RoleManager roles = getSystemService(RoleManager.class);
         if (roles.isRoleAvailable(RoleManager.ROLE_BROWSER)) {
             boolean current = roles.isRoleHeld(RoleManager.ROLE_BROWSER);
@@ -816,6 +1073,117 @@ public final class BrowserActivity extends Activity {
         TextView company = label("iOne Spain Holding SL", 14, muted, false);
         company.setPadding(0, dp(18), 0, 0);
         page.addView(company);
+    }
+
+    private void wallpaperControls(LinearLayout page) {
+        addCard(page, button("Fondo de Inicio", "Fondo de Inicio", false, this::pickWallpaper), 50);
+        if (wallpaper.exists(profile.id)) addCard(page, button("Quitar fondo de Inicio", "Quitar fondo de Inicio", false, () -> {
+            String id = profile.id;
+            wallpaperIo.execute(() -> {
+                wallpaper.delete(id);
+                runOnUiThread(() -> refreshWallpaperSettings(id));
+            });
+        }), 48);
+    }
+
+    private void pickWallpaper() {
+        Intent picker = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        picker.setType("image/*");
+        picker.addCategory(Intent.CATEGORY_OPENABLE);
+        wallpaperProfile = profile.id;
+        try {
+            startActivityForResult(picker, PICK_WALLPAPER);
+        } catch (android.content.ActivityNotFoundException unavailable) {
+            wallpaperProfile = null;
+            note("No hay un selector de imágenes disponible.");
+        }
+    }
+
+    private void saveWallpaper(String id, Uri uri) {
+        wallpaperIo.execute(() -> {
+            try {
+                wallpaper.save(id, uri);
+                runOnUiThread(() -> {
+                    if (isDestroyed()) return;
+                    refreshWallpaperSettings(id);
+                    note("Fondo de Inicio guardado");
+                });
+            } catch (IOException | RuntimeException error) {
+                runOnUiThread(() -> { if (!isDestroyed()) note("No se pudo cargar la imagen."); });
+            }
+        });
+    }
+
+    private void refreshWallpaperSettings(String id) {
+        if (isDestroyed() || !profile.id.equals(id)) return;
+        if ("settings".equals(screen)) showSettings();
+        else if ("browser".equals(screen) && tabs.get(selected).url.isEmpty()) showBrowser();
+    }
+
+    private boolean available(BrowserOptions.Option option) {
+        return option != DARK_PAGES || WebViewFeature.isFeatureSupported(WebViewFeature.ALGORITHMIC_DARKENING);
+    }
+
+    private void showAllSettings() {
+        int count = 0;
+        for (BrowserOptions.Option option : values()) if (available(option)) count++;
+        LinearLayout page = page("all-settings", "Todos los ajustes", count + " ajustes · " + profile.name);
+        for (BrowserOptions.Group group : BrowserOptions.Group.values()) {
+            addCard(page, button(group.label, group.label, false, () -> showPreferenceGroup(group)), 54);
+        }
+    }
+
+    private void showPreferenceGroup(BrowserOptions.Group group) {
+        LinearLayout page = page("setting-group", group.label, profile.name);
+        for (BrowserOptions.Option option : values()) {
+            if (option.group != group || !available(option)) continue;
+            if (option.toggle) {
+                Switch toggle = new Switch(this);
+                toggle.setText(option.title);
+                toggle.setTextColor(ink);
+                toggle.setTextSize(15 * prefs.number(UI_TEXT) / 100f);
+                toggle.setPadding(dp(13), 0, dp(13), 0);
+                toggle.setMinHeight(dp(56));
+                toggle.setBackground(surface(surfaceColor, 14, border));
+                toggle.setChecked(prefs.on(option));
+                toggle.setOnCheckedChangeListener((view, checked) -> changePreference(group, option, checked ? 1 : 0));
+                LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
+                params.topMargin = dp(8);
+                page.addView(toggle, params);
+            } else {
+                Button choice = button(option.title + "\n" + prefs.label(option), option.title, false, () ->
+                    new AlertDialog.Builder(this).setTitle(option.title)
+                        .setSingleChoiceItems(option.labels, prefs.get(option), (dialog, value) -> {
+                            dialog.dismiss();
+                            changePreference(group, option, value);
+                        }).setNegativeButton("Cancelar", null).show());
+                choice.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
+                choice.setPadding(dp(13), dp(10), dp(13), dp(10));
+                choice.setMinHeight(dp(60));
+                LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
+                params.topMargin = dp(8);
+                page.addView(choice, params);
+            }
+        }
+    }
+
+    private void changePreference(BrowserOptions.Group group, BrowserOptions.Option option, int value) {
+        prefs.set(option, value);
+        switch (group) {
+            case READING:
+            case PRIVACY:
+            case WEB:
+                for (Tab tab : tabs) if (tab.web != null) applyWebOptions(tab.web);
+                break;
+            default:
+                break;
+        }
+        if (!option.toggle || option == STRONG_CONTRAST || option == SQUARE_CORNERS) {
+            int offset = pageScroll.getScrollY();
+            showPreferenceGroup(group);
+            ScrollView refreshed = pageScroll;
+            refreshed.post(() -> refreshed.scrollTo(0, offset));
+        }
     }
 
     private void chooseTheme() {
@@ -845,6 +1213,7 @@ public final class BrowserActivity extends Activity {
 
     @Override protected void onDestroy() {
         for (Tab tab : tabs) removeWeb(tab);
+        wallpaperIo.shutdown();
         super.onDestroy();
     }
 }
