@@ -14,6 +14,7 @@ parser.add_argument("apk")
 parser.add_argument("output", type=Path)
 parser.add_argument("previous_apk", nargs="?")
 parser.add_argument("--setup", action="store_true", help="Test the first-launch assistant before the upgrade")
+parser.add_argument("--avatar", action="store_true", help="Test choosing and removing a profile photo")
 args = parser.parse_args()
 output = args.output
 output.mkdir(parents=True, exist_ok=True)
@@ -113,6 +114,16 @@ def launch():
     adb("shell", "am", "force-stop", "com.google.android.apps.nexuslauncher")
 
 
+def choose_fixture_photo():
+    names = ("OneBrowser-fondo.jpg", "OneBrowser-fondo")
+    position = locate(*names, retries=2, required=False, document=True)
+    if not position:
+        adb("shell", "input", "tap", *locate("Show roots", "Mostrar raíces", "Open from", "Abrir desde"))
+        adb("shell", "input", "tap", *locate("Downloads", "Descargas"))
+        position = locate(*names, document=True)
+    adb("shell", "input", "tap", *position)
+
+
 adb("shell", "settings", "put", "global", "hide_error_dialogs", "1")
 adb("shell", "input", "keyevent", "KEYCODE_WAKEUP")
 adb("shell", "cmd", "uimode", "night", "no")
@@ -198,13 +209,18 @@ with local_page() as address:
     tap("Menú")
     tap("Ajustes")
     tap("Fondo de Inicio")
-    names = ("OneBrowser-fondo.jpg", "OneBrowser-fondo")
-    position = locate(*names, retries=2, required=False, document=True)
-    if not position:
-        adb("shell", "input", "tap", *locate("Show roots", "Mostrar raíces", "Open from", "Abrir desde"))
-        adb("shell", "input", "tap", *locate("Downloads", "Descargas"))
-        position = locate(*names, document=True)
-    adb("shell", "input", "tap", *position)
+    choose_fixture_photo()
     locate("Quitar fondo de Inicio")
     tap("Inicio")
     photo("07-fondo-personalizado", "Accesos rápidos")
+
+    if args.avatar:
+        tap("Perfiles")
+        tap("Añadir foto")
+        choose_fixture_photo()
+        photo("08-foto-de-perfil", "Quitar foto")
+        adb("shell", "am", "force-stop", package)
+        launch()
+        tap("Perfiles")
+        tap("Quitar foto")
+        locate("Añadir foto")

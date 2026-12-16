@@ -81,7 +81,8 @@ const labels = { home: 'Página de inicio', bookmarks: 'Favoritos', history: 'Hi
   passwords: 'Contraseñas y autocompletar', extensions: 'Extensiones',
   'clear-data': 'Eliminar datos de navegación', tasks: 'Procesos del navegador', toolbox: 'Caja de herramientas', calendar: 'Agenda', widgets: 'Tiempo', search: 'One Search' }
 const active = () => state?.tabs.find(tab => tab.id === state.active)
-const profileName = () => state?.profiles.find(profile => profile.id === state.currentProfile)?.name.trim() || ''
+const currentProfile = () => state?.profiles.find(profile => profile.id === state.currentProfile)
+const profileName = () => currentProfile()?.name.trim() || ''
 const fmtDate = t => new Date(t).toLocaleDateString('es', { day: 'numeric', month: 'short' })
 const panelGlass = liquid.surface($('panel'), () => {
   if ($('panel').dataset.panel === 'menu') {
@@ -263,8 +264,10 @@ function render(next) {
   document.body.dataset.material = state.material || 'solid'
   $('fullscreen-controls').hidden = !state.compact
   if (state.compact && !$('fullscreen-controls').hasChildNodes()) {
-    $('fullscreen-controls').innerHTML = button('Minimizar ventana', 'minus', 'window-minimize') +
-      button('Salir de pantalla completa', 'window', 'fullscreen') + button('Cerrar ventana', 'close', 'window-close')
+    const close = button('Cerrar ventana', 'close', 'window-close')
+    const minimize = button('Minimizar ventana', 'minus', 'window-minimize')
+    const exit = button('Salir de pantalla completa', state.screen === 'darwin' ? 'expand' : 'window', 'fullscreen')
+    $('fullscreen-controls').innerHTML = state.screen === 'darwin' ? close + minimize + exit : minimize + exit + close
   }
   applyGlass(state.settings)
   loadWallpaper()
@@ -301,7 +304,7 @@ function render(next) {
     button('Descargas', 'download', 'panel', 'downloads') +
     (!state.private ? '<button type="button" class="control toolbar-profile" data-action="panel" data-value="profile" ' +
       'aria-label=' + attribute('Perfiles · ' + profileName()) + ' title=' + attribute('Perfiles · ' + profileName()) +
-      ' aria-expanded="' + (state.panel === 'profile') + '">' + esc(profileInitial(profileName())) + '</button>' : '') +
+      ' aria-expanded="' + (state.panel === 'profile') + '">' + profileImage(currentProfile()) + '</button>' : '') +
     button('Más opciones', 'more', 'menu', '', 'aria-expanded="' + (state.panel === 'menu') + '"'), lastToolbarMarkup)
   if (lastAddressTab !== tab.id || (lastAddress !== tab.address && !addressDirty)) {
     $('address').value = tab.address
@@ -1018,6 +1021,17 @@ function profileInitial(name) {
   return Array.from(name?.trim() || 'P')[0].toLocaleUpperCase('es')
 }
 
+function profileImage(profile) {
+  if (!profile?.photo) return esc(profileInitial(profile?.name))
+  const src = 'one-profile-photo://avatar/' + encodeURIComponent(profile.id) + '?v=' + encodeURIComponent(profile.photo)
+  return '<img class="profile-photo" alt="" draggable="false" src=' + attribute(src) + '>'
+}
+
+function profileMonogram(profile, classes = '') {
+  return '<span class="profile-monogram ' + classes + '" data-profile-color=' + attribute(profile?.color || 'violet') +
+    ' aria-hidden="true">' + profileImage(profile) + '</span>'
+}
+
 function profileColors(color) {
   return '<select class="field" name="color" aria-label="Color del perfil">' +
     [['violet', 'Violeta'], ['blue', 'Azul'], ['teal', 'Menta'], ['amber', 'Ámbar'], ['rose', 'Rosa']].map(([value, name]) =>
@@ -1028,10 +1042,11 @@ function profilesMarkup() {
   if (state.private) return premiumSurface('profiles', 'Perfiles', 'profile', 'Abre una ventana normal para administrar perfiles.', '')
   const cards = state.profiles.map(profile => {
     const here = profile.id === state.currentProfile
-    return '<article class="profile-tile"><div class="profile-tile-heading"><span class="profile-monogram" data-profile-color=' +
-      attribute(profile.color) + '>' + esc(profileInitial(profile.name)) + '</span><div><h2>' + esc(profile.name) +
+    return '<article class="profile-tile"><div class="profile-tile-heading">' + profileMonogram(profile) + '<div><h2>' + esc(profile.name) +
       '</h2><p>' + (here ? 'Perfil de esta ventana' : 'Perfil local') + '</p></div></div>' +
       '<div class="profile-tile-actions">' + textButton(here ? 'Nueva ventana' : 'Abrir perfil', 'profiles-open', profile.id, true) +
+      textButton(profile.photo ? 'Cambiar foto' : 'Añadir foto', 'profile-photo-pick', profile.id) +
+      (profile.photo ? textButton('Quitar foto', 'profile-photo-remove', profile.id) : '') +
       (!here && profile.id !== 'default' ? textButton('Eliminar…', 'profiles-delete', profile.id) : '') + '</div>' +
       '<details><summary>Editar perfil</summary><form class="profile-edit" data-profile-id=' + attribute(profile.id) +
       '><input class="field" name="name" aria-label="Nombre del perfil" maxlength="48" required value=' +
@@ -1330,9 +1345,12 @@ function renderPanel() {
     '<input id="command-search" type="search" placeholder="Busca un comando" aria-label="Busca un comando" value=' +
     attribute(commandQuery) + '></label><div id="command-items">' + commandsMarkup() + '</div>'
   if (key === 'profile') {
-    body = '<div class="local-profile"><i class="profile-avatar"></i><span><strong>' + esc(profileName() || 'Perfil local') +
+    const profile = currentProfile()
+    body = '<div class="local-profile">' + profileMonogram(profile, 'profile-avatar') + '<span><strong>' + esc(profileName() || 'Perfil local') +
       '</strong><small>Datos guardados en este equipo</small></span></div><div class="profile-options">' +
-      (!state.private ? state.profiles.filter(item => item.id !== state.currentProfile).map(item =>
+      (!state.private ? menuItem(profile?.photo ? 'Cambiar foto' : 'Añadir foto', 'edit', 'profile-photo-pick', profile?.id || '') +
+        (profile?.photo ? menuItem('Quitar foto', 'close', 'profile-photo-remove', profile.id) : '') +
+        state.profiles.filter(item => item.id !== state.currentProfile).map(item =>
         menuItem(item.name, 'profile', 'profiles-open', item.id)).join('') +
         menuItem('Gestionar perfiles', 'settings', 'route', 'profiles') : '') + '</div>'
   }

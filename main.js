@@ -1428,6 +1428,30 @@ async function deleteProfile(ctx, id) {
   } catch (error) { return { error: error.message } }
 }
 
+async function changeProfilePhoto(ctx, id, remove) {
+  if (ctx.private || !profiles.items.some(item => item.id === id)) return { error: 'Selecciona un perfil.' }
+  let photo = null
+  if (!remove) {
+    const result = await dialog.showOpenDialog(ctx.win, {
+      title: 'Elegir foto de perfil', properties: ['openFile'],
+      filters: [{ name: 'Imágenes', extensions: ['png', 'jpg', 'jpeg'] }]
+    })
+    if (result.canceled || !result.filePaths[0]) return
+    const source = result.filePaths[0]
+    const file = await fs.promises.stat(source)
+    if (!file.isFile() || file.size > 12 * 1024 * 1024) return { error: 'Elige una imagen PNG o JPEG de hasta 12 MB.' }
+    const image = nativeImage.createFromPath(source)
+    if (image.isEmpty()) return { error: 'No se pudo abrir esta imagen.' }
+    const { width, height } = image.getSize()
+    const size = Math.min(width, height)
+    photo = image.crop({ x: Math.floor((width - size) / 2), y: Math.floor((height - size) / 2), width: size, height: size })
+      .resize({ width: Math.min(size, 192), quality: 'best' }).toJPEG(88)
+  }
+  profiles.setPhoto(id, photo)
+  sendAll()
+  return { message: remove ? 'Foto de perfil eliminada.' : 'Foto de perfil actualizada.' }
+}
+
 async function vaultAvailable() {
   if (!await safeStorage.isAsyncEncryptionAvailable()) return false
   return process.platform !== 'linux' ||
@@ -2418,6 +2442,8 @@ async function action(ctx, name, data) {
     case 'profiles-rename': return updateProfile(ctx, data, false)
     case 'profiles-delete': return deleteProfile(ctx, data)
     case 'profiles-open': return switchProfile(ctx, data)
+    case 'profile-photo-pick': return changeProfilePhoto(ctx, data, false)
+    case 'profile-photo-remove': return changeProfilePhoto(ctx, data, true)
     case 'vault-save': return saveCredential(ctx, data)
     case 'vault-copy': return useCredential(ctx, data, 'copy')
     case 'vault-fill': return useCredential(ctx, data, 'fill')
@@ -2642,8 +2668,14 @@ function createWindow({ privateMode = false, urls = [], primary = false, from, p
     if (ctx.contextOverlay) closeContextMenu(ctx, ctx.contextOverlay.id)
     layout(ctx)
   })
-  win.on('enter-full-screen', () => refresh(ctx))
-  win.on('leave-full-screen', () => refresh(ctx))
+  win.on('enter-full-screen', () => {
+    if (ctx.platform === 'darwin') win.setWindowButtonVisibility(false)
+    refresh(ctx)
+  })
+  win.on('leave-full-screen', () => {
+    if (ctx.platform === 'darwin') win.setWindowButtonVisibility(true)
+    refresh(ctx)
+  })
   win.on('closed', () => {
     clearTimeout(ctx.contextTimer)
     clearTimeout(ctx.focusTimer)
@@ -2779,6 +2811,12 @@ else {
   app.on('activate', () => { if (!windows.size && store) createWindow({ primary: true }) })
   app.whenReady().then(async () => {
     store = loadStore()
+    session.fromPartition('one-shell').protocol.handle('one-profile-photo', request => {
+      const { hostname, pathname } = new URL(request.url)
+      const photo = hostname === 'avatar' && profiles.photo(pathname.slice(1))
+      if (!photo) return new Response(null, { status: 404 })
+      return new Response(photo, { headers: { 'Content-Type': 'image/jpeg', 'Cache-Control': 'no-store' } })
+    })
     const version = app.getVersion()
     if (!Object.hasOwn(store.releasesOpened, version)) {
       store.releasesOpened[version] = Date.now()

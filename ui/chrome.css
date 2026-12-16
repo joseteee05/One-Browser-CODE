@@ -110,6 +110,23 @@ body[data-platform="win32"] #window-chrome #tab-strip {
 body:has(#fullscreen-controls:not([hidden])) #window-chrome #tab-strip { padding-inline: 8px; }
 #fullscreen-controls .control { min-width: 38px; height: 30px; border-radius: 8px; color: var(--chrome-ink); }
 #fullscreen-controls [data-action="window-close"]:hover { color: white; background: #ad253c; }
+body[data-platform="darwin"] #fullscreen-controls:not([hidden]) {
+  order: -1; margin-inline: 0 7px; gap: 1px;
+}
+body[data-platform="darwin"]:has(#fullscreen-controls:not([hidden])) #window-chrome #tab-strip { padding-inline: 9px 12px; }
+body[data-platform="darwin"] #fullscreen-controls .control {
+  position: relative; place-items: center; min-width: 19px; width: 19px; height: 23px;
+  background: transparent; color: #242323;
+}
+body[data-platform="darwin"] #fullscreen-controls .control::before {
+  content: ''; position: absolute; width: 12px; height: 12px; border-radius: 50%;
+  background: var(--window-dot); border: 1px solid #0002;
+}
+body[data-platform="darwin"] #fullscreen-controls [data-action="window-close"] { --window-dot: #ff5f57; }
+body[data-platform="darwin"] #fullscreen-controls [data-action="window-minimize"] { --window-dot: #febc2e; }
+body[data-platform="darwin"] #fullscreen-controls [data-action="fullscreen"] { --window-dot: #28c840; }
+body[data-platform="darwin"] #fullscreen-controls svg { position: relative; width: 9px; height: 9px; opacity: 0; stroke-width: 2.4; }
+body[data-platform="darwin"] #fullscreen-controls:is(:hover,:focus-within) svg { opacity: 1; }
 .split-pane { background: var(--chrome-base); border-radius: 16px; }
 .work-controls .work-ratio { display: none; }
 .work-controls .plain { white-space: nowrap; }

@@ -933,8 +933,6 @@ body.wallpaper-mode[data-wallpaper="custom"] { --wallpaper-image: var(--wallpape
 #panel[data-panel="commands"], #panel[data-panel="profile"] { align-self: start; max-height: calc(100% - 24px); }
 #panel .recent-list { margin: 8px 0; }
 .recent-list button { display: block; width: 100%; text-align: left; overflow: hidden; }
-.profile-avatar { width: 38px; height: 38px; flex: none; border: 1px solid var(--glass-edge); border-radius: 50%;
-  background: url("twilight-fjord.jpg") center / cover; }
 .local-profile { display: flex; align-items: center; gap: 8px; padding: 7px 6px 12px; }
 .local-profile small, .general-cards small { display: block; margin-top: 2px; color: var(--muted); }
 .profile-options { border-top: 1px solid var(--glass-edge); padding-top: 4px; }

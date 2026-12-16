@@ -28,6 +28,8 @@
   const shortcutRasterIcons = ['gmail', 'drive', 'tiktok']
 
   const releases = [
+    ['2026.0.35', ['Los controles de pantalla completa de macOS se muestran a la izquierda.',
+      'Cada perfil puede tener una foto elegida desde el dispositivo. Se muestra en la barra y en la gestión de perfiles.']],
     ['2026.0.34', ['Asistente de primera apertura para elegir el tema, el buscador y las preferencias iniciales.',
       'Instalador de Windows con bienvenida y selección de carpeta. El DMG incluye una ventana de instalación personalizada.',
       'El asistente se puede volver a abrir desde Configuración. Las actualizaciones conservan los ajustes guardados.']],

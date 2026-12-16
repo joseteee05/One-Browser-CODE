@@ -12,15 +12,19 @@ import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
 
-final class HomeWallpaper {
+final class ProfileImage {
     private final Context context;
+    private final String prefix;
+    private final int maximumSize;
 
-    HomeWallpaper(Context context) {
+    ProfileImage(Context context, String prefix, int maximumSize) {
         this.context = context.getApplicationContext();
+        this.prefix = prefix;
+        this.maximumSize = maximumSize;
     }
 
     private AtomicFile file(String profileId) {
-        return new AtomicFile(new File(context.getFilesDir(), "home-wallpaper-" + profileId + ".jpg"));
+        return new AtomicFile(new File(context.getFilesDir(), prefix + profileId + ".jpg"));
     }
 
     boolean exists(String profileId) {
@@ -38,7 +42,7 @@ final class HomeWallpaper {
             (decoder, info, source) -> {
                 int width = info.getSize().getWidth();
                 int height = info.getSize().getHeight();
-                double scale = Math.min(1, 1800d / Math.max(width, height));
+                double scale = Math.min(1, (double) maximumSize / Math.max(width, height));
                 decoder.setTargetSize(Math.max(1, (int) (width * scale)), Math.max(1, (int) (height * scale)));
                 decoder.setAllocator(ImageDecoder.ALLOCATOR_SOFTWARE);
             });

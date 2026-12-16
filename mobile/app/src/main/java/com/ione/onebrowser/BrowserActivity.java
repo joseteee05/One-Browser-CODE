@@ -74,6 +74,7 @@ public final class BrowserActivity extends Activity {
     private int muted;
     private int selectedColor;
     private static final int PICK_WALLPAPER = 53;
+    private static final int PICK_AVATAR = 54;
     private static final String SETUP_DONE = "initialSetupDone";
     private static final BrowserOptions.Option[] SETUP_TOGGLES = {TOP_ADDRESS, RESTORE_TABS, HOME_SHORTCUTS};
     private static final String[] SEARCH_URLS = {"https://duckduckgo.com/?q=", "https://www.google.com/search?q=",
@@ -93,9 +94,10 @@ public final class BrowserActivity extends Activity {
 
     private MobileData data;
     private BrowserOptions prefs;
-    private HomeWallpaper wallpaper;
-    private final ExecutorService wallpaperIo = Executors.newSingleThreadExecutor();
-    private String wallpaperProfile;
+    private ProfileImage wallpaper;
+    private ProfileImage avatar;
+    private final ExecutorService imageIo = Executors.newSingleThreadExecutor();
+    private String imageProfile;
     private MobileData.Profile profile;
     private final ArrayList<Tab> tabs = new ArrayList<>();
     private int selected;
@@ -120,8 +122,9 @@ public final class BrowserActivity extends Activity {
         profilesSupported = WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE);
         profile = data.profile(profilesSupported ? data.preferences.getString("active", "default") : "default");
         prefs = profileOptions(profile.id);
-        wallpaper = new HomeWallpaper(this);
-        wallpaperProfile = state == null ? null : state.getString("wallpaperProfile");
+        wallpaper = new ProfileImage(this, "home-wallpaper-", 1800);
+        avatar = new ProfileImage(this, "profile-avatar-", 384);
+        imageProfile = state == null ? null : state.getString("imageProfile");
         restoreTabs();
         if (state != null) {
             setupDraft = state.getBundle("setupDraft");
@@ -132,6 +135,7 @@ public final class BrowserActivity extends Activity {
             showSetup(false);
         } else {
             if (state != null && "settings".equals(state.getString("screen"))) showSettings();
+            else if (state != null && "profiles".equals(state.getString("screen"))) showProfiles();
             else showBrowser();
             if (state == null) openIntent(getIntent());
         }
@@ -164,7 +168,7 @@ public final class BrowserActivity extends Activity {
 
     @Override protected void onSaveInstanceState(Bundle state) {
         state.putString("screen", screen);
-        state.putString("wallpaperProfile", wallpaperProfile);
+        state.putString("imageProfile", imageProfile);
         state.putBundle("setupDraft", setupDraft);
         state.putString("setupLink", setupLink);
         super.onSaveInstanceState(state);
@@ -603,7 +607,13 @@ public final class BrowserActivity extends Activity {
         profileName.setSingleLine(true);
         profileName.setEllipsize(TextUtils.TruncateAt.END);
         header.addView(profileName, new LinearLayout.LayoutParams(0, -2, 1));
-        if (prefs.on(HOME_AVATAR)) addAction(header, button(initial(profile.name), "Perfiles", false, this::showProfiles), 44);
+        if (prefs.on(HOME_AVATAR)) {
+            FrameLayout portrait = profilePortrait(profile);
+            portrait.setContentDescription("Perfiles");
+            portrait.setFocusable(true);
+            portrait.setOnClickListener(view -> showProfiles());
+            addAction(header, portrait, 44);
+        }
         if (prefs.on(HOME_PROFILE) || prefs.on(HOME_AVATAR)) page.addView(header);
 
         if (prefs.on(HOME_LOGO) || prefs.on(HOME_TITLE)) {
@@ -698,7 +708,7 @@ public final class BrowserActivity extends Activity {
         image.setAlpha(prefs.number(WALLPAPER_OPACITY) / 100f);
         image.setScaleType(prefs.get(WALLPAPER_FIT) == 1 ? ImageView.ScaleType.FIT_CENTER : ImageView.ScaleType.CENTER_CROP);
         container.addView(image, 0, new FrameLayout.LayoutParams(-1, -1));
-        wallpaperIo.execute(() -> {
+        imageIo.execute(() -> {
             try {
                 Bitmap bitmap = wallpaper.read(id);
                 runOnUiThread(() -> {
@@ -1020,22 +1030,69 @@ public final class BrowserActivity extends Activity {
             if (setupDraft != null) showSetup(false);
             else if ("settings".equals(screen)) showSettings();
         }
-        if (request == PICK_WALLPAPER) {
-            String id = wallpaperProfile;
-            wallpaperProfile = null;
-            if (id != null && result == RESULT_OK && value != null && value.getData() != null) saveWallpaper(id, value.getData());
+        if (request == PICK_WALLPAPER || request == PICK_AVATAR) {
+            String id = imageProfile;
+            imageProfile = null;
+            if (id != null && result == RESULT_OK && value != null && value.getData() != null) {
+                saveProfileImage(id, value.getData(), request == PICK_AVATAR);
+            }
         }
+    }
+
+    private FrameLayout profilePortrait(MobileData.Profile entry) {
+        FrameLayout portrait = new FrameLayout(this);
+        GradientDrawable circle = new GradientDrawable();
+        circle.setShape(GradientDrawable.OVAL);
+        circle.setColor(surfaceColor);
+        circle.setStroke(dp(1), border);
+        portrait.setBackground(circle);
+        portrait.setClipToOutline(true);
+        TextView monogram = label(initial(entry.name), 15, ink, true);
+        monogram.setGravity(Gravity.CENTER);
+        monogram.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        portrait.addView(monogram, new FrameLayout.LayoutParams(-1, -1));
+        if (avatar.exists(entry.id)) {
+            ImageView image = new ImageView(this);
+            image.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            portrait.addView(image, new FrameLayout.LayoutParams(-1, -1));
+            imageIo.execute(() -> {
+                try {
+                    Bitmap bitmap = avatar.read(entry.id);
+                    if (bitmap == null) return;
+                    runOnUiThread(() -> {
+                        if (isDestroyed() || !portrait.isAttachedToWindow()) { bitmap.recycle(); return; }
+                        image.setImageBitmap(bitmap);
+                    });
+                } catch (IOException ignored) {
+                    // The initial stays visible if the photo is missing.
+                }
+            });
+        }
+        return portrait;
     }
 
     private void showProfiles() {
         LinearLayout page = page("profiles", "Perfiles", "Tus pestañas, marcadores y sesiones en perfiles separados.");
+        String id = profile.id;
+        boolean hasPhoto = avatar.exists(id);
+        LinearLayout photoActions = row();
+        String photoLabel = hasPhoto ? "Cambiar foto" : "Añadir foto";
+        addAction(photoActions, button(photoLabel, photoLabel, false, () -> pickProfileImage(PICK_AVATAR)), 0);
+        if (hasPhoto) addAction(photoActions, button("Quitar foto", "Quitar foto", false, () -> {
+            imageIo.execute(() -> {
+                avatar.delete(id);
+                runOnUiThread(() -> refreshProfileImage(id, true));
+            });
+        }), 0);
+        addCard(page, photoActions, 48);
         if (profilesSupported) addCard(page, button("+ Crear perfil", "Crear perfil", true, () -> editProfile(null)), 48);
         else page.addView(label("Actualiza Android System WebView para añadir perfiles.", 14, muted, false));
         for (MobileData.Profile entry : data.profiles()) {
             if (!profilesSupported && !entry.id.equals(MobileData.DEFAULT)) continue;
             LinearLayout item = row();
             boolean current = entry.id.equals(profile.id);
-            addAction(item, button(initial(entry.name) + "   " + entry.name,
+            addAction(item, profilePortrait(entry), 44);
+            addAction(item, button(entry.name,
                 "Abrir perfil " + entry.name, current, () -> switchProfile(entry)), 0);
             addAction(item, button("Editar", "Editar " + entry.name, false, () -> editProfile(entry)), 62);
             if (!MobileData.DEFAULT.equals(entry.id) && !current) {
@@ -1082,7 +1139,7 @@ public final class BrowserActivity extends Activity {
                 try {
                     ProfileStore.getInstance().deleteProfile(entry.id);
                     data.deleteProfile(entry.id);
-                    wallpaperIo.execute(() -> wallpaper.delete(entry.id));
+                    imageIo.execute(() -> { wallpaper.delete(entry.id); avatar.delete(entry.id); });
                     showProfiles();
                 } catch (IllegalStateException error) { note("Cierra One Browser y vuelve a intentarlo."); }
             }).show();
@@ -1199,37 +1256,37 @@ public final class BrowserActivity extends Activity {
     }
 
     private void wallpaperControls(LinearLayout page) {
-        addCard(page, button("Fondo de Inicio", "Fondo de Inicio", false, this::pickWallpaper), 50);
+        addCard(page, button("Fondo de Inicio", "Fondo de Inicio", false, () -> pickProfileImage(PICK_WALLPAPER)), 50);
         if (wallpaper.exists(profile.id)) addCard(page, button("Quitar fondo de Inicio", "Quitar fondo de Inicio", false, () -> {
             String id = profile.id;
-            wallpaperIo.execute(() -> {
+            imageIo.execute(() -> {
                 wallpaper.delete(id);
-                runOnUiThread(() -> refreshWallpaperSettings(id));
+                runOnUiThread(() -> refreshProfileImage(id, false));
             });
         }), 48);
     }
 
-    private void pickWallpaper() {
+    private void pickProfileImage(int request) {
         Intent picker = new Intent(Intent.ACTION_OPEN_DOCUMENT);
         picker.setType("image/*");
         picker.addCategory(Intent.CATEGORY_OPENABLE);
-        wallpaperProfile = profile.id;
+        imageProfile = profile.id;
         try {
-            startActivityForResult(picker, PICK_WALLPAPER);
+            startActivityForResult(picker, request);
         } catch (android.content.ActivityNotFoundException unavailable) {
-            wallpaperProfile = null;
+            imageProfile = null;
             note("No hay un selector de imágenes disponible.");
         }
     }
 
-    private void saveWallpaper(String id, Uri uri) {
-        wallpaperIo.execute(() -> {
+    private void saveProfileImage(String id, Uri uri, boolean photo) {
+        imageIo.execute(() -> {
             try {
-                wallpaper.save(id, uri);
+                (photo ? avatar : wallpaper).save(id, uri);
                 runOnUiThread(() -> {
                     if (isDestroyed()) return;
-                    refreshWallpaperSettings(id);
-                    note("Fondo de Inicio guardado");
+                    refreshProfileImage(id, photo);
+                    note(photo ? "Foto de perfil guardada" : "Fondo de Inicio guardado");
                 });
             } catch (IOException | RuntimeException error) {
                 runOnUiThread(() -> { if (!isDestroyed()) note("No se pudo cargar la imagen."); });
@@ -1237,9 +1294,10 @@ public final class BrowserActivity extends Activity {
         });
     }
 
-    private void refreshWallpaperSettings(String id) {
+    private void refreshProfileImage(String id, boolean photo) {
         if (isDestroyed() || !profile.id.equals(id)) return;
-        if ("settings".equals(screen)) showSettings();
+        if (photo && "profiles".equals(screen)) showProfiles();
+        else if (!photo && "settings".equals(screen)) showSettings();
         else if ("browser".equals(screen) && tabs.get(selected).url.isEmpty()) showBrowser();
     }
 
@@ -1340,7 +1398,7 @@ public final class BrowserActivity extends Activity {
 
     @Override protected void onDestroy() {
         for (Tab tab : tabs) removeWeb(tab);
-        wallpaperIo.shutdown();
+        imageIo.shutdown();
         super.onDestroy();
     }
 }

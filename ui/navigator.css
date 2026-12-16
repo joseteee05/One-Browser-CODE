@@ -5,6 +5,9 @@
   border-radius: 50%;
   height: 28px;
   width: 28px;
+  min-width: 28px;
+  padding: 0;
+  overflow: hidden;
 }
 
 #desktop { scrollbar-gutter: stable both-edges; }
@@ -15,7 +18,9 @@
 .profile-tile-heading h2 { margin: 0; color: var(--chrome-ink); font-size: 16px; overflow-wrap: anywhere; }
 .profile-tile-heading p { margin: 3px 0 0; color: var(--chrome-secondary); font-size: 12px; }
 .profile-monogram { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: 13px;
-  color: #172620; background: #d3efde; font-size: 20px; font-weight: 720; }
+  color: #172620; background: #d3efde; font-size: 20px; font-weight: 720; overflow: hidden; }
+.profile-monogram.profile-avatar { width: 38px; height: 38px; border-radius: 50%; font-size: 17px; }
+.profile-photo { display: block; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
 .profile-monogram[data-profile-color="violet"] { background: #dfcdf6; color: #3a2455; }
 .profile-monogram[data-profile-color="blue"] { background: #c6e5f8; color: #1c3e58; }
 .profile-monogram[data-profile-color="amber"] { background: #f9e1b4; color: #50391b; }

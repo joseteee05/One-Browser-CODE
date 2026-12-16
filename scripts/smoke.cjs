@@ -122,6 +122,7 @@ async function main() {
       { id: 'default', name: 'Personal', color: 'violet' },
       { id: secondary, name: 'Trabajo', color: 'teal' }
     ] }))
+    await fs.copyFile(path.join(project, 'ui', 'alpine.jpg'), path.join(profile, 'avatar.jpg'))
     const list = await launch('default')
     const first = await until(async () => (await list()).find(isShell), 'Inicio')
     const shell = await attach(first)
@@ -140,7 +141,22 @@ async function main() {
     const original = JSON.parse(await shell.eval(rect))
     const search = JSON.parse(await shell.eval(home))
     assert.equal(await shell.eval('document.querySelectorAll(".shortcuts-grid > *").length'), 8)
+    await until(() => shell.eval('document.querySelector(".toolbar-profile .profile-photo")?.naturalWidth > 0'), 'foto del perfil en la barra')
     await capture(shell, '01-inicio')
+
+    if (platform === 'darwin') {
+      await action(shell, 'fullscreen')
+      await until(() => shell.eval('state.compact && !document.querySelector("#fullscreen-controls").hidden'), 'pantalla completa de macOS')
+      const positions = await shell.eval(`Array.from(document.querySelectorAll('#fullscreen-controls button, #strip-brand'), node =>
+        ({ action: node.dataset.action, left: node.getBoundingClientRect().left }))
+        .sort((a, b) => a.left - b.left).map(node => node.action)`)
+      assert.deepEqual(positions, ['window-close', 'window-minimize', 'fullscreen', 'home'])
+      assert.equal(await shell.eval('document.querySelector("#window-chrome").getBoundingClientRect().top'), 0)
+      await capture(shell, '06-pantalla-completa')
+      await shell.eval('document.querySelector("#fullscreen-controls [data-action=fullscreen]").click()')
+      await until(() => shell.eval('!state.compact && document.querySelector("#fullscreen-controls").hidden'), 'salida de pantalla completa')
+      await until(async () => await shell.eval('innerWidth') === width, 'geometría de la ventana restaurada')
+    }
 
     await action(shell, 'new-window')
     const second = await until(async () => (await list()).find(item => item.id !== first.id && isShell(item)), 'ventana independiente')
@@ -182,6 +198,7 @@ async function main() {
     await isolated.eval('document.querySelector("#setup-skip").click()')
     await until(() => isolated.eval('!document.querySelector("#browser-setup").open'), 'asistente omitido')
     await until(() => isolated.eval('!!document.querySelector("#home-query")'), 'Inicio del perfil Trabajo')
+    assert.equal(await isolated.eval('document.querySelector(".toolbar-profile .profile-photo")'), null)
     await action(isolated, 'navigate', site + '/nota')
     const isolatedPage = await attach(await until(async () => (await isolatedList()).find(item => item.url === site + '/nota'), 'página del segundo perfil'))
     await until(() => isolatedPage.eval("!!document.querySelector('#note')"), 'formulario del segundo perfil')
@@ -190,7 +207,10 @@ async function main() {
     assert.equal(renamed.message, 'Perfil actualizado.')
     await action(shell, 'panel', 'profile')
     await until(() => shell.eval('document.querySelector("#panel").textContent.includes("Estudio")'), 'panel de perfiles')
+    await until(() => shell.eval('document.querySelector("#panel .profile-photo")?.naturalWidth > 0'), 'foto en el panel de perfiles')
     await capture(shell, '03-perfiles')
+    await shell.eval('document.querySelector("#panel [data-action=profile-photo-remove]").click()')
+    await until(() => shell.eval('!document.querySelector(".toolbar-profile .profile-photo")'), 'foto quitada')
     await action(shell, 'panel', 'profile')
 
     await action(shell, 'route', 'downloads')

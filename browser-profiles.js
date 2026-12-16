@@ -25,7 +25,7 @@ function alive(pid) {
 function atomicWrite(file, value) {
   const temp = file + '.' + randomUUID()
   try {
-    fs.writeFileSync(temp, JSON.stringify(value), { mode: 0o600 })
+    fs.writeFileSync(temp, Buffer.isBuffer(value) ? value : JSON.stringify(value), { mode: 0o600 })
     fs.renameSync(temp, file)
   } finally { fs.rmSync(temp, { force: true }) }
 }
@@ -36,6 +36,7 @@ function localProfiles(app, args = process.argv) {
   const lock = path.join(root, '.profile-catalog.lock')
   const runtime = id => path.join(root, '.profile-running-' + id)
   const directory = id => id === 'default' ? root : path.join(root, 'Profiles', id)
+  const photoFile = id => path.join(directory(id), 'avatar.jpg')
   function read() {
     const saved = readJSON(file, defaults)
     const seen = new Set()
@@ -81,8 +82,28 @@ function localProfiles(app, args = process.argv) {
 
   return {
     root, current, valid,
-    get items() { return read().items },
+    get items() {
+      return read().items.map(item => {
+        const photo = fs.statSync(photoFile(item.id), { throwIfNoEntry: false })
+        return photo?.isFile() ? { ...item, photo: photo.mtimeMs + '-' + photo.size } : item
+      })
+    },
     get name() { return read().items.find(item => item.id === current)?.name || 'Personal' },
+    photo(id) {
+      if (!profileId.test(id)) return null
+      try { return fs.readFileSync(photoFile(id)) }
+      catch (error) { if (error.code === 'ENOENT') return null; throw error }
+    },
+    setPhoto(id, image) {
+      return transaction(registry => {
+        if (!registry.items.some(item => item.id === id)) throw Error('El perfil ya no existe.')
+        if (!image) fs.rmSync(photoFile(id), { force: true })
+        else {
+          fs.mkdirSync(directory(id), { recursive: true, mode: 0o700 })
+          atomicWrite(photoFile(id), image)
+        }
+      })
+    },
     claim() {
       return transaction(registry => {
         if (!registry.items.some(item => item.id === current)) return false

@@ -5,7 +5,7 @@ on:
       previous_android:
         description: Versión de Android para probar la actualización
         required: true
-        default: '2026.0.33'
+        default: '2026.0.34'
 permissions:
   contents: read
 jobs:
@@ -129,7 +129,7 @@ jobs:
           profile: pixel_7
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
-          script: python3 scripts/android-visual-check.py "installers/$APK" dist/capturas "installers/$PREVIOUS_APK" --setup
+          script: python3 scripts/android-visual-check.py "installers/$APK" dist/capturas "installers/$PREVIOUS_APK" --setup --avatar
       - uses: actions/upload-artifact@v4
         if: always()
         with:
