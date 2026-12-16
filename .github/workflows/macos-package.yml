@@ -8,10 +8,10 @@ on:
   workflow_dispatch:
     inputs:
       runner:
-        description: Versión de macOS en Apple Silicon
+        description: Equipo de macOS para comprobar el DMG Apple Silicon
         type: choice
         default: macos-26
-        options: [macos-26, macos-15]
+        options: [macos-26, macos-15, macos-15-intel]
 permissions:
   contents: read
 jobs:
@@ -39,8 +39,16 @@ jobs:
           app="$RUNNER_TEMP/One Browser.app"
           ditto "$mount/One Browser.app" "$app"
           codesign --verify --deep --strict "$app"
-          "$app/Contents/MacOS/one-default-browser" --register "$app"
-          ONE_PACKAGED=1 ONE_ELECTRON="$app/Contents/MacOS/One Browser" ONE_PHOTOS=dist/capturas npm run test:smoke
+          if [[ $(uname -m) == arm64 ]]; then
+            "$app/Contents/MacOS/one-default-browser" --register "$app"
+            ONE_PACKAGED=1 ONE_ELECTRON="$app/Contents/MacOS/One Browser" ONE_PHOTOS=dist/capturas npm run test:smoke
+          else
+            file "$app/Contents/MacOS/One Browser" "$app/Contents/MacOS/one-default-browser" | awk '/arm64/{count++} END{exit count!=2}'
+            probe="$RUNNER_TEMP/one-default-browser-probe"
+            xcrun clang -fobjc-arc -mmacosx-version-min=13.0 -framework AppKit -framework CoreServices \
+              packaging/mac-default-browser.m -o "$probe"
+            "$probe" --register "$app"
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: mac-dmg
