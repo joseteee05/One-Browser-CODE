@@ -62,7 +62,7 @@ def local_page():
             worker.join()
 
 
-def locate(*titles, retries=10, required=True):
+def locate(*titles, retries=10, required=True, by_suffix=False):
     destination = "/data/local/tmp/one-layout.xml"
     tree = None
     for _ in range(retries):
@@ -73,7 +73,8 @@ def locate(*titles, retries=10, required=True):
             continue
         tree = ElementTree.fromstring(adb("shell", "cat", destination))
         for node in tree.iter("node"):
-            if node.get("text") in titles or node.get("content-desc") in titles:
+            labels = (node.get("text", ""), node.get("content-desc", ""))
+            if any(label.endswith(titles) if by_suffix else label in titles for label in labels):
                 bounds = list(map(int, re.findall(r"\d+", node.get("bounds", ""))))
                 if len(bounds) == 4 and bounds[0] < bounds[2] and bounds[1] < bounds[3]:
                     return str((bounds[0] + bounds[2]) // 2), str((bounds[1] + bounds[3]) // 2)
@@ -159,11 +160,11 @@ with local_page() as address:
     tap("Ajustes")
     tap("Fondo de Inicio")
     names = ("OneBrowser-fondo.jpg", "OneBrowser-fondo")
-    position = locate(*names, retries=2, required=False)
+    position = locate(*names, retries=2, required=False, by_suffix=True)
     if not position:
         adb("shell", "input", "tap", *locate("Show roots", "Mostrar raíces", "Open from", "Abrir desde"))
         adb("shell", "input", "tap", *locate("Downloads", "Descargas"))
-        position = locate(*names)
+        position = locate(*names, by_suffix=True)
     adb("shell", "input", "tap", *position)
     locate("Quitar fondo de Inicio")
     tap("Inicio")
