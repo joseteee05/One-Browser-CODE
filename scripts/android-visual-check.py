@@ -108,7 +108,9 @@ def photo(filename, label):
 
 
 def launch():
+    adb("shell", "am", "force-stop", "com.google.android.apps.nexuslauncher")
     print(adb("shell", "am", "start", "-W", "-n", package + "/.BrowserActivity"), flush=True)
+    adb("shell", "am", "force-stop", "com.google.android.apps.nexuslauncher")
 
 
 adb("shell", "settings", "put", "global", "hide_error_dialogs", "1")
@@ -144,7 +146,6 @@ if args.setup and not args.previous_apk:
     skip = locate("Omitir", retries=2, required=False)
     if skip:
         adb("shell", "input", "tap", *skip)
-adb("shell", "am", "force-stop", "com.google.android.apps.nexuslauncher")
 photo("01-inicio-blanco", "Accesos rápidos")
 
 with local_page() as address:
