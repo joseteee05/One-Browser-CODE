@@ -1,4 +1,4 @@
-"""Install the APK, browse a local fixture and capture the five Android views."""
+"""Install the APK, check browsing and preferences, and capture Android views."""
 from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -20,12 +20,14 @@ def adb(*args, raw=False):
 
 class Page(BaseHTTPRequestHandler):
     def do_GET(self):
-        if self.path == "/download/cuaderno.txt":
-            content = b"One Browser 2026.0.32\n"
+        if self.path in {"/download/cuaderno.txt", "/download/OneBrowser-fondo.jpg"}:
+            name = self.path.rsplit("/", 1)[-1]
+            image = name.endswith(".jpg")
+            content = Path("ui/alpine.jpg").read_bytes() if image else b"Cuaderno de One Browser\n"
             self.send_response(200)
-            self.send_header("Content-Type", "text/plain")
+            self.send_header("Content-Type", "image/jpeg" if image else "text/plain")
             self.send_header("Content-Length", str(len(content)))
-            self.send_header("Content-Disposition", 'attachment; filename="cuaderno.txt"')
+            self.send_header("Content-Disposition", f'attachment; filename="{name}"')
             self.end_headers()
             self.wfile.write(content)
             return
@@ -41,7 +43,8 @@ main{max-width:37rem;margin:auto;padding:3rem 1.5rem} h1{font:700 3rem/1.05 Geor
 p{margin:1rem 0 2rem} a{color:inherit;text-underline-offset:.25em}</style>
 <main><h1>Cuaderno abierto</h1>
 <p>Una libreta de viaje. Guarda ideas, anota lugares y descarga una copia para leerla m&aacute;s tarde.</p>
-<a href="/download/cuaderno.txt">Descargar cuaderno</a></main></html>""")
+<a href="/download/cuaderno.txt">Descargar cuaderno</a><br>
+<a href="/download/OneBrowser-fondo.jpg">Descargar foto</a></main></html>""")
 
 
 @contextmanager
@@ -59,8 +62,9 @@ def local_page():
             worker.join()
 
 
-def locate(*titles, retries=10):
+def locate(*titles, retries=10, required=True):
     destination = "/data/local/tmp/one-layout.xml"
+    tree = None
     for _ in range(retries):
         adb("shell", "rm", "-f", destination)
         result = adb("shell", "uiautomator", "dump", destination)
@@ -74,6 +78,11 @@ def locate(*titles, retries=10):
                 if len(bounds) == 4 and bounds[0] < bounds[2] and bounds[1] < bounds[3]:
                     return str((bounds[0] + bounds[2]) // 2), str((bounds[1] + bounds[3]) // 2)
         time.sleep(0.5)
+    if not required:
+        return None
+    if tree is not None:
+        print("Elementos visibles:", [(node.get("text"), node.get("content-desc"))
+            for node in tree.iter("node") if node.get("text") or node.get("content-desc")], flush=True)
     print(adb("logcat", "-d", "-s", "AndroidRuntime:E")[-3000:])
     raise RuntimeError(f"No se encontró {titles!r}")
 
@@ -127,7 +136,6 @@ with local_page() as address:
     tap("Actualizar")
     locate("cuaderno.txt · Completada")
 
-
     tap("Volver al navegador")
     top_address = int(locate("Dirección o búsqueda")[1])
     tap("Menú")
@@ -141,18 +149,22 @@ with local_page() as address:
     bottom_address = int(locate("Dirección o búsqueda")[1])
     assert bottom_address > top_address + 100, (top_address, bottom_address)
 
-    adb("push", "ui/alpine.jpg", "/sdcard/Download/OneBrowser-fondo.jpg")
-    adb("shell", "am", "broadcast", "-a", "android.intent.action.MEDIA_SCANNER_SCAN_FILE",
-        "-d", "file:///sdcard/Download/OneBrowser-fondo.jpg")
+    tap("Descargar foto")
+    tap("Menú")
+    tap("Descargas")
+    tap("Actualizar")
+    locate("OneBrowser-fondo.jpg · Completada")
+    tap("Volver al navegador")
     tap("Menú")
     tap("Ajustes")
     tap("Fondo de Inicio")
-    try:
-        adb("shell", "input", "tap", *locate("OneBrowser-fondo.jpg", retries=2))
-    except RuntimeError:
+    names = ("OneBrowser-fondo.jpg", "OneBrowser-fondo")
+    position = locate(*names, retries=2, required=False)
+    if not position:
         adb("shell", "input", "tap", *locate("Show roots", "Mostrar raíces", "Open from", "Abrir desde"))
         adb("shell", "input", "tap", *locate("Downloads", "Descargas"))
-        tap("OneBrowser-fondo.jpg")
+        position = locate(*names)
+    adb("shell", "input", "tap", *position)
     locate("Quitar fondo de Inicio")
     tap("Inicio")
     photo("07-fondo-personalizado", "Accesos rápidos")
