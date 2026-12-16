@@ -24,7 +24,13 @@ jobs:
           node-version: 24
           cache: npm
       - run: ELECTRON_SKIP_BINARY_DOWNLOAD=1 npm ci
-      - run: brew install imagemagick create-dmg
+      - name: Preparar herramientas del DMG
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: '1'
+          HOMEBREW_NO_INSTALL_CLEANUP: '1'
+        run: |
+          command -v magick || brew install imagemagick
+          command -v create-dmg || brew install create-dmg
       - run: npm run build:mac
       - name: Verificar el DMG y su registro como navegador
         run: |
