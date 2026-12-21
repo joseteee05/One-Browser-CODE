@@ -36,6 +36,7 @@ final class BrowserOptions {
         SHORTCUT_COUNT(Group.HOME, "Cantidad de accesos rápidos", 2, "", 4, 6, 8),
         SHORTCUT_COLUMNS(Group.HOME, "Columnas de accesos rápidos", 1, "", 3, 4, 5),
         HOME_RECENT(Group.HOME, "Continuar navegando", true),
+        HOME_NEWS(Group.HOME, "Noticias en Inicio", true),
         RECENT_COUNT(Group.HOME, "Páginas recientes en Inicio", 0, "", 1, 2, 3, 5),
         RECENT_DOMAIN(Group.HOME, "Dominio de las páginas recientes", false),
         WALLPAPER_OPACITY(Group.HOME, "Intensidad del fondo de Inicio", 1, "%", 10, 28, 38),

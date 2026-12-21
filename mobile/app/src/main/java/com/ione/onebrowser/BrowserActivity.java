@@ -20,6 +20,7 @@ import android.graphics.drawable.RippleDrawable;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Environment;
+import android.os.SystemClock;
 import android.text.InputType;
 import android.text.TextUtils;
 import android.view.Gravity;
@@ -57,10 +58,12 @@ import androidx.webkit.WebViewFeature;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
+import org.xmlpull.v1.XmlPullParserException;
 
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.Locale;
@@ -100,6 +103,12 @@ public final class BrowserActivity extends Activity {
     private ProfileImage wallpaper;
     private ProfileImage avatar;
     private final ExecutorService imageIo = Executors.newSingleThreadExecutor();
+    private final ExecutorService newsIo = Executors.newFixedThreadPool(2);
+    private List<NewsFeed.Story> headlines = new ArrayList<>();
+    private NewsFeed.Story coverStory;
+    private LinearLayout homeNewsItems;
+    private long newsRetryAt, coverRetryAt;
+    private boolean newsPending, coverPending;
     private String imageProfile;
     private MobileData.Profile profile;
     private final ArrayList<Tab> tabs = new ArrayList<>();
@@ -310,6 +319,7 @@ public final class BrowserActivity extends Activity {
         screen = name;
         address = null;
         homeSearch = null;
+        homeNewsItems = null;
         pageScroll = null;
         backInToolbar = null;
         muted = prefs.on(STRONG_CONTRAST) ? ink : (dark ? 0xffb4b4b4 : 0xff5d5d5d);
@@ -643,6 +653,7 @@ public final class BrowserActivity extends Activity {
         }
         if (prefs.on(HOME_SHORTCUTS)) showShortcuts(page);
         if (prefs.on(HOME_RECENT)) showRecentPages(page);
+        if (prefs.on(HOME_NEWS)) showHomeNews(page);
     }
 
     private void showHomeBanner(LinearLayout page) {
@@ -651,7 +662,14 @@ public final class BrowserActivity extends Activity {
         banner.setBackground(surface(surfaceColor, 24, border));
         banner.setClipToOutline(true);
         if (landscape) {
-            ImageView photo = new ImageView(this);
+            ImageView photo = new ImageView(this) {
+                @Override protected void onMeasure(int widthSpec, int heightSpec) {
+                    // The landscape fills the banner once its text and search field have been measured.
+                    int height = MeasureSpec.getMode(heightSpec) == MeasureSpec.EXACTLY ? heightSpec :
+                        MeasureSpec.makeMeasureSpec(0, MeasureSpec.EXACTLY);
+                    super.onMeasure(widthSpec, height);
+                }
+            };
             photo.setImageResource(R.drawable.home_mist);
             photo.setScaleType(ImageView.ScaleType.CENTER_CROP);
             photo.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
@@ -688,6 +706,94 @@ public final class BrowserActivity extends Activity {
         view.setTextColor(color);
         view.setIncludeFontPadding(false);
         return view;
+    }
+
+    private void showHomeNews(LinearLayout page) {
+        LinearLayout header = row();
+        header.setPadding(0, dp(18), 0, 0);
+        header.addView(label("Noticias", 18, ink, true), new LinearLayout.LayoutParams(0, -2, 1));
+        Button source = button("Google Noticias ↗", "Abrir Google Noticias", false, () -> open(NewsFeed.HOME, false));
+        source.setTextSize(13 * prefs.number(UI_TEXT) / 100f);
+        header.addView(source, new LinearLayout.LayoutParams(-2, dp(42)));
+        page.addView(header);
+        homeNewsItems = column();
+        page.addView(homeNewsItems);
+        refreshHomeNews();
+        refreshNewsCover();
+        renderNewsItems();
+    }
+
+    private void refreshNewsCover() {
+        if (homeNewsItems == null || coverPending || SystemClock.elapsedRealtime() < coverRetryAt) return;
+        coverPending = true;
+        newsIo.execute(() -> {
+            NewsFeed.Story updated;
+            try { updated = NewsFeed.loadCover(); }
+            catch (IOException | XmlPullParserException unavailable) { updated = null; }
+            NewsFeed.Story result = updated;
+            runOnUiThread(() -> {
+                if (isDestroyed()) return;
+                coverPending = false;
+                coverRetryAt = SystemClock.elapsedRealtime() + (result == null ? NewsFeed.RETRY_MS : NewsFeed.REFRESH_MS);
+                if (result != null) coverStory = result;
+                renderNewsItems();
+            });
+        });
+    }
+
+    private void refreshHomeNews() {
+        if (homeNewsItems == null || newsPending || SystemClock.elapsedRealtime() < newsRetryAt) return;
+        newsPending = true;
+        newsIo.execute(() -> {
+            List<NewsFeed.Story> updated;
+            try { updated = NewsFeed.load(); }
+            catch (IOException | XmlPullParserException unavailable) { updated = null; }
+            List<NewsFeed.Story> result = updated;
+            runOnUiThread(() -> {
+                if (isDestroyed()) return;
+                newsPending = false;
+                newsRetryAt = SystemClock.elapsedRealtime() + (result == null ? NewsFeed.RETRY_MS : NewsFeed.REFRESH_MS);
+                if (result != null) headlines = result;
+                renderNewsItems();
+            });
+        });
+    }
+
+    private void renderNewsItems() {
+        if (homeNewsItems == null) return;
+        homeNewsItems.removeAllViews();
+        if (coverStory != null) showStory(coverStory);
+        if (headlines.isEmpty()) {
+            TextView status = label(newsPending ? "Cargando titulares…" : "Los titulares no están disponibles en este momento.",
+                13, muted, false);
+            status.setPadding(0, dp(6), 0, dp(6));
+            homeNewsItems.addView(status);
+            return;
+        }
+        for (NewsFeed.Story story : headlines) showStory(story);
+    }
+
+    private void showStory(NewsFeed.Story story) {
+        LinearLayout card = row();
+        card.setBackground(pressable(surfaceColor, 14, border));
+        card.setClipToOutline(true);
+        if (story.photo != null) {
+            ImageView image = new ImageView(this);
+            image.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            image.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            image.setImageBitmap(story.photo);
+            card.addView(image, new LinearLayout.LayoutParams(dp(96), dp(106)));
+        }
+        LinearLayout copy = column();
+        copy.setPadding(dp(13), dp(10), dp(13), dp(11));
+        copy.addView(label(story.photo == null ? story.source : "Destacada · " + story.source, 12, muted, false));
+        copy.addView(label(story.title, 15, ink, true));
+        card.addView(copy, new LinearLayout.LayoutParams(0, -2, 1));
+        card.setFocusable(true);
+        card.setOnClickListener(view -> open(story.url, false));
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
+        params.topMargin = dp(7);
+        homeNewsItems.addView(card, params);
     }
 
     private void showShortcuts(LinearLayout page) {
@@ -1449,6 +1555,7 @@ public final class BrowserActivity extends Activity {
     @Override protected void onDestroy() {
         for (Tab tab : tabs) removeWeb(tab);
         imageIo.shutdown();
+        newsIo.shutdown();
         super.onDestroy();
     }
 }

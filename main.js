@@ -15,6 +15,7 @@ const { loginFields, translatedPageURL, fillLogin } = require('./browser-tools')
 const { localProfiles } = require('./browser-profiles')
 const { catalog, runInputTool, pageColors, pageOperation } = require('./browser-toolbox')
 const { readerContent, focusDomains, focusedHost, localDate, modelEndpoint, savedSessions, restoredTabLimit } = require('./browser-workspace')
+const newsFeed = require('./browser-news')
 const toolsById = new Map(catalog.map(tool => [tool.id, tool]))
 const readerStyles = new WeakMap()
 const { defaultPreferences, chromeSizes, narrowPanelWidth, bottomBarHeight, sidebarWidth, workspaceMetrics, webFrame, appearancePresets, validPreference } = require('./ui/preferences')
@@ -55,6 +56,7 @@ let macDefaultPending = false
 const weatherRefreshInterval = 30 * 60 * 1000
 const weatherRetryInterval = 5 * 60 * 1000
 let weatherRequest, weatherRetryAt = 0
+let headlines = [], coverStory = null, newsRetryAt = 0, newsPending = false
 const pendingLinks = []
 
 function freshStore() {
@@ -237,6 +239,7 @@ function state(ctx) {
     profiles: privateData ? [] : profiles.items, currentProfile: profiles.current,
     canReopen: ctx.closed.length > 0,
     weather: privateData ? null : store.weather, media: playingInBrowser(ctx),
+    news: !privateData && store.settings.showNews ? { stories: headlines, cover: coverStory, url: newsFeed.newsURL, pending: newsPending } : null,
     events: privateData ? [] : store.events,
     credentials: privateData ? [] : store.credentials.map(({ id, origin, user }) => ({ id, origin, user })),
     extensions: privateData ? [] : store.extensions,
@@ -425,7 +428,25 @@ function refresh(ctx) {
   const tab = active(ctx)
   ctx.win.setTitle((tab?.title && !tab?.route ? tab.title + ' — ' : '') +
     (ctx.private ? 'One Browser · Privado' : 'One Browser · ' + profiles.name))
+  refreshNewsIfDue()
   send(ctx)
+}
+
+async function refreshNewsIfDue() {
+  if (quitting || newsPending || Date.now() < newsRetryAt || !store?.settings.showNews ||
+      ![...windows.values()].some(ctx => !ctx.private && !ctx.overview && !ctx.workMode && !setupVisible(ctx) &&
+        active(ctx)?.route === 'home')) return
+  newsPending = true
+  try {
+    const [feed, cover] = await Promise.allSettled([newsFeed.fetchNews(net.fetch), newsFeed.fetchCoverStory(net.fetch)])
+    if (feed.status === 'fulfilled') headlines = feed.value
+    if (cover.status === 'fulfilled') coverStory = cover.value
+    newsRetryAt = Date.now() + (feed.status === 'fulfilled' && cover.status === 'fulfilled' ?
+      newsFeed.refreshInterval : newsFeed.retryInterval)
+  } finally {
+    newsPending = false
+    if (!quitting) sendAll()
+  }
 }
 
 function mountedView(ctx, tab) {
@@ -2885,6 +2906,7 @@ else {
     acceptingExternalLinks = true
     if (pendingLinks.length) openExternalLinks(pendingLinks.splice(0))
     setInterval(refreshWeatherIfDue, 60 * 1000).unref()
+    setInterval(refreshNewsIfDue, 60 * 1000).unref()
     app.on('browser-window-focus', refreshWeatherIfDue)
     powerMonitor.on('resume', refreshWeatherIfDue)
     refreshWeatherIfDue()

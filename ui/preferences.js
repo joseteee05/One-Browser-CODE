@@ -52,6 +52,7 @@ const preferenceGroups = [
     { key: 'shortcutStyle', label: 'Estilo de los accesos', value: 'tiles',
       choices: [['tiles', 'Tarjetas amplias'], ['compact', 'Tarjetas compactas'], ['icons', 'Iconos y nombres']] },
     { key: 'showHomeWidgets', label: 'Mostrar widgets en el inicio', value: true },
+    { key: 'showNews', label: 'Noticias en Inicio', detail: 'Titulares de Google Noticias y una noticia destacada de El Mundo.', value: true },
     { key: 'showWeather', label: 'Widget de tiempo', value: true },
     { key: 'showAgenda', label: 'Widget de agenda', value: true },
     { key: 'showMedia', label: 'Widget de reproducción actual', value: true },

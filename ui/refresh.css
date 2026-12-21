@@ -170,6 +170,33 @@ body #window-chrome #toolbar { border-radius: 17px; }
 #desktop .browser-home .home-recent-site { background: color-mix(in srgb, var(--dashboard-canvas) 75%, var(--dashboard-card)); }
 #desktop .browser-home .home-recent-site:hover { background: var(--dashboard-hover); }
 
+#desktop .browser-home .home-news { padding-bottom: 5px; }
+.home-news h2 { margin: 0; color: var(--dashboard-ink); font-size: clamp(17px, 2.1cqi, 22px); font-weight: 680; }
+.home-news .shortcut-edit {
+  display: inline-flex; gap: 6px; align-items: center; flex: none; padding: 5px 8px; border-radius: 9px;
+  color: var(--dashboard-muted);
+}
+.home-news .shortcut-edit:hover { background: var(--dashboard-hover); color: var(--dashboard-ink); }
+.home-news .shortcut-edit svg, .headline-card svg { width: 14px; height: 14px; }
+.home-news .headlines { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 9px; }
+.home-news .headline-card {
+  display: grid; position: relative; align-content: start; gap: 5px;
+  min-width: 0; padding: 12px 30px 12px 13px; text-align: start; overflow-wrap: anywhere;
+  border: 1px solid var(--dashboard-line); border-radius: 14px;
+  color: var(--dashboard-ink); background: var(--dashboard-card); box-shadow: var(--dashboard-shadow);
+}
+.home-news .headline-card:hover { background: var(--dashboard-hover); }
+.home-news .headline-card svg { position: absolute; inset: 12px 11px auto auto; color: var(--dashboard-muted); }
+.home-news .headline-cover {
+  width: 100%; display: grid; grid-template-columns: minmax(0, 26%) 1fr; align-items: stretch;
+  min-height: 105px; padding: 0 30px 0 0; gap: 0; overflow: hidden; margin-bottom: 9px;
+}
+.headline-cover img { width: 100%; height: 100%; min-height: 105px; object-fit: cover; }
+.headline-cover-copy { display: grid; align-content: center; gap: 5px; padding: 12px; }
+.headline-cover-copy strong { font-size: clamp(14px, 1.8cqi, 19px); }
+.headline-source, .headline-status { color: var(--dashboard-muted); font-size: 13px; }
+.headline-status { margin: 8px 0; }
+
 #settings-content .preview-home {
   --preview-wallpaper: var(--wallpaper-image, none);
   background: var(--dashboard-canvas);

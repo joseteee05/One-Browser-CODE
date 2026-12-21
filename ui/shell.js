@@ -649,6 +649,21 @@ function calendarMarkup() {
     (events || '<div class="empty">La agenda está vacía.</div>') + '</div>'
 }
 
+function homeNews(news) {
+  const cover = news.cover ? '<button type="button" class="headline-card headline-cover" data-action="navigate" data-value=' +
+    attribute(news.cover.url) + '><img src=' + attribute(news.cover.photo) + ' alt=""><span class="headline-cover-copy">' +
+    '<span class="headline-source">Destacada · ' + esc(news.cover.source) + '</span><strong>' +
+    esc(news.cover.title) + '</strong></span>' + icon('arrow') + '</button>' : ''
+  const stories = news.stories.map(({ title, source, url }) => '<button type="button" class="headline-card" data-action="navigate" data-value=' +
+    attribute(url) + '><span class="headline-source">' + esc(source) + '</span><strong>' +
+    esc(title) + '</strong>' + icon('arrow') + '</button>').join('')
+  return '<section class="home-group home-news" aria-labelledby="news-title"><div class="home-group-head">' +
+    '<h2 id="news-title">Noticias</h2><button type="button" class="shortcut-edit" data-action="navigate" data-value=' +
+    attribute(news.url) + '>Google Noticias' + icon('arrow') + '</button></div>' + cover +
+    (stories ? '<div class="headlines">' + stories + '</div>' : '<p class="headline-status">' +
+      (news.pending ? 'Cargando titulares…' : 'Los titulares no están disponibles en este momento.') + '</p>') + '</section>'
+}
+
 function renderHome() {
   const privateMode = state.private
   const name = profileName()
@@ -683,7 +698,8 @@ function renderHome() {
       icon(editShortcuts ? 'check' : 'settings') + (editShortcuts ? 'Listo' : 'Editar') + '</button>' + customize + '</div></div>' +
       shortcutForm() + '<div class="shortcuts-grid">' + displayed.map(shortcutTile).join('') + '</div></section>') +
     (!privateMode && state.history.length && settings.homeLayout !== 'minimal' ? homeRecent() : '') +
-    (!privateMode && settings.showHomeWidgets ? premiumHomeWidgets() : '') + '</div></section>'
+    (!privateMode && settings.showHomeWidgets ? premiumHomeWidgets() : '') +
+    (!privateMode && state.news ? homeNews(state.news) : '') + '</div></section>'
 }
 
 function updateClock() {

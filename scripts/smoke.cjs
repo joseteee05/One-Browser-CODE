@@ -150,6 +150,18 @@ async function main() {
     await action(shell, 'settings', { key: 'theme', value: 'dark' })
     await until(() => shell.eval('document.documentElement.dataset.theme === "dark"'), 'tema negro del inicio')
 
+    await until(() => shell.eval('!!document.querySelector("#news-title")'), 'sección de noticias en Inicio')
+    await until(() => shell.eval('!state.news?.pending'), 'consulta de los titulares completada')
+    if (await shell.eval('document.querySelector(".headline-card") !== null')) {
+      await shell.eval('document.querySelector(".home-news").scrollIntoView({ block: "start", behavior: "instant" })')
+      await capture(shell, '09-noticias')
+      await shell.eval('document.querySelector("#desktop").scrollTop = 0')
+    }
+    await action(shell, 'settings', { key: 'showNews', value: false })
+    await until(() => shell.eval('document.querySelector("#news-title") === null'), 'ocultar noticias en Inicio')
+    await action(shell, 'settings', { key: 'showNews', value: true })
+    await until(() => shell.eval('!!document.querySelector("#news-title")'), 'volver a mostrar noticias')
+
     if (platform === 'darwin') {
       await action(shell, 'fullscreen')
       await until(() => shell.eval('state.compact && !document.querySelector("#fullscreen-controls").hidden'), 'pantalla completa de macOS')

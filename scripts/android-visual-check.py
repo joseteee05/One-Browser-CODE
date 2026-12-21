@@ -177,6 +177,11 @@ with local_page() as address:
     locate("Apariencia · Negro")
     tap("Inicio")
     photo("05-inicio-negro", "Accesos rápidos")
+    resolution = adb("shell", "wm", "size").splitlines()[-1].split()[-1]
+    width, height = map(int, resolution.split("x"))
+    adb("shell", "input", "swipe", str(width // 2), str(height * 4 // 5),
+        str(width // 2), str(height // 4), "420")
+    photo("09-noticias", "Abrir Google Noticias")
 
     tap("Pestañas")
     tap("Abrir " + address)

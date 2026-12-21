@@ -29,7 +29,8 @@
 
   const releases = [
     ['2026.0.37', ['Nuevo Inicio de escritorio con el paisaje en la cabecera, accesos adaptables y tarjetas más compactas.',
-      'Android estrena un Inicio con reloj, buscador y accesos rápidos, además de nuevos colores para el tema claro y negro.']],
+      'Android estrena un Inicio con reloj, buscador y accesos rápidos, además de nuevos colores para el tema claro y negro.',
+      'Titulares en español de Google Noticias en Inicio. Puedes ocultarlos desde Ajustes.']],
     ['2026.0.36', ['One Browser se registra en macOS para abrir enlaces HTTP y HTTPS. La elección como navegador predeterminado se confirma en el sistema.']],
     ['2026.0.35', ['Los controles de pantalla completa de macOS se muestran a la izquierda.',
       'Cada perfil puede tener una foto elegida desde el dispositivo. Se muestra en la barra y en la gestión de perfiles.']],

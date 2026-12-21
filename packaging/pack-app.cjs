@@ -11,7 +11,7 @@ async function pack() {
   const staging = await fs.mkdtemp(path.join(os.tmpdir(), 'one-asar-'))
   try {
     for (const item of ['package.json', 'main.js', 'preload.js', 'browser-core.js', 'browser-profiles.js',
-      'browser-toolbox.js', 'browser-tools.js', 'browser-workspace.js', 'ui']) {
+      'browser-toolbox.js', 'browser-tools.js', 'browser-workspace.js', 'browser-news.js', 'ui']) {
       await fs.cp(path.join(project, item), path.join(staging, item), { recursive: true })
     }
     await createPackage(staging, target)
