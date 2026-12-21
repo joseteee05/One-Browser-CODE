@@ -46,6 +46,7 @@ import android.widget.PopupMenu;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.Switch;
+import android.widget.TextClock;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -73,6 +74,8 @@ public final class BrowserActivity extends Activity {
     private int ink;
     private int muted;
     private int selectedColor;
+    private int accent;
+    private int onAccent;
     private static final int PICK_WALLPAPER = 53;
     private static final int PICK_AVATAR = 54;
     private static final String SETUP_DONE = "initialSetupDone";
@@ -143,11 +146,13 @@ public final class BrowserActivity extends Activity {
 
     private void applyPalette() {
         paper = dark ? 0xff0a0a0a : 0xffffffff;
-        surfaceColor = dark ? 0xff191919 : 0xfff4f4f4;
-        border = dark ? 0xff303030 : 0xffe6e6e6;
+        surfaceColor = dark ? 0xff17161b : 0xfff8f6f9;
+        border = dark ? 0xff322f38 : 0xffe9e3ed;
         ink = dark ? 0xfff7f7f7 : 0xff171717;
         muted = dark ? 0xffb4b4b4 : 0xff5d5d5d;
-        selectedColor = dark ? 0xff343434 : 0xffe9e9e9;
+        selectedColor = dark ? 0xff332844 : 0xffefe5fb;
+        accent = dark ? 0xffd9c1ff : 0xff67449c;
+        onAccent = dark ? 0xff21132f : Color.WHITE;
         getWindow().setStatusBarColor(paper);
         getWindow().setNavigationBarColor(paper);
         int lightBars = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
@@ -278,9 +283,10 @@ public final class BrowserActivity extends Activity {
         view.setAllCaps(false);
         view.setText(text);
         view.setTextSize(15 * prefs.number(UI_TEXT) / 100f);
-        view.setTextColor(tint ? paper : ink);
+        view.setTextColor(tint ? onAccent : ink);
         view.setContentDescription(description);
-        view.setBackground(pressable(tint ? ink : surfaceColor, 16, tint ? 0 : border));
+        view.setBackground(pressable(tint ? accent : surfaceColor, 14, tint ? 0 : border));
+        view.setStateListAnimator(null);
         view.setPadding(dp(9), dp(4), dp(9), dp(4));
         view.setMinWidth(0);
         view.setMinimumWidth(0);
@@ -344,7 +350,7 @@ public final class BrowserActivity extends Activity {
         }
 
         LinearLayout controls = row();
-        controls.setBackground(surface(surfaceColor, 24, prefs.on(DOCK_BORDER) ? border : 0));
+        controls.setBackground(surface(surfaceColor, 20, prefs.on(DOCK_BORDER) ? border : 0));
         controls.setPadding(dp(5), dp(3), dp(5), dp(3));
         dockItem(controls, R.drawable.nav_home, "Inicio",
             screen.equals("browser") && tabs.get(selected).url.isEmpty(), view -> { if (prefs.on(HOME_NEW_TAB) && !tabs.get(selected).url.isEmpty()) newTab(); else home(); });
@@ -360,20 +366,21 @@ public final class BrowserActivity extends Activity {
         LinearLayout item = column();
         item.setGravity(Gravity.CENTER);
         item.setContentDescription(name);
-        item.setBackground(pressable(selectedItem ? selectedColor : Color.TRANSPARENT, 20, 0));
+        item.setBackground(pressable(selectedItem ? selectedColor : Color.TRANSPARENT, 16, 0));
         item.setFocusable(true);
         item.setSelected(selectedItem);
         item.setOnClickListener(action);
+        int tint = selectedItem ? accent : ink;
         if (glyph == R.drawable.nav_tabs && prefs.on(TAB_COUNT)) {
-            TextView count = label(String.valueOf(tabs.size()), 12, ink, true);
+            TextView count = label(String.valueOf(tabs.size()), 12, tint, true);
             count.setGravity(Gravity.CENTER);
-            count.setBackground(surface(Color.TRANSPARENT, 5, ink));
+            count.setBackground(surface(Color.TRANSPARENT, 5, tint));
             item.addView(count, new LinearLayout.LayoutParams(dp(23), dp(21)));
         } else {
             int size = dp(prefs.number(ICON_SIZE));
-            item.addView(icon(glyph, ink), new LinearLayout.LayoutParams(size, size));
+            item.addView(icon(glyph, tint), new LinearLayout.LayoutParams(size, size));
         }
-        TextView caption = label(name, 10, selectedItem ? ink : muted, selectedItem);
+        TextView caption = label(name, 10, selectedItem ? accent : muted, selectedItem);
         caption.setGravity(Gravity.CENTER);
         if (prefs.on(DOCK_LABELS)) item.addView(caption);
         controls.addView(item, new LinearLayout.LayoutParams(0, dp(prefs.number(DOCK_HEIGHT)), 1));
@@ -382,7 +389,7 @@ public final class BrowserActivity extends Activity {
     private LinearLayout searchField(boolean currentPage) {
         LinearLayout bar = row();
         bar.setPadding(dp(currentPage ? 7 : 11), dp(2), dp(4), dp(2));
-        bar.setBackground(surface(surfaceColor, 23, border));
+        bar.setBackground(surface(surfaceColor, 15, border));
         AutoCompleteTextView field = new AutoCompleteTextView(this);
         field.setTextSize(15 * prefs.number(UI_TEXT) / 100f);
         field.setTextColor(ink);
@@ -425,8 +432,8 @@ public final class BrowserActivity extends Activity {
         bar.addView(field, new LinearLayout.LayoutParams(0, dp(currentPage ? 42 : 48), 1));
         if (!currentPage || prefs.on(ADDRESS_GO)) {
             ImageView submitButton = iconButton(R.drawable.nav_go, "Buscar", view -> submit.run());
-            submitButton.setColorFilter(paper);
-            submitButton.setBackground(pressable(ink, 20, 0));
+            submitButton.setColorFilter(onAccent);
+            submitButton.setBackground(pressable(accent, 12, 0));
             bar.addView(submitButton, new LinearLayout.LayoutParams(dp(42), dp(42)));
         }
         return bar;
@@ -603,10 +610,22 @@ public final class BrowserActivity extends Activity {
         displayWallpaper();
         LinearLayout page = scroller();
         LinearLayout header = row();
-        TextView profileName = label(prefs.on(HOME_PROFILE) ? profile.name : "", 14, muted, false);
-        profileName.setSingleLine(true);
-        profileName.setEllipsize(TextUtils.TruncateAt.END);
-        header.addView(profileName, new LinearLayout.LayoutParams(0, -2, 1));
+        if (prefs.on(HOME_LOGO)) {
+            ImageView logo = new ImageView(this);
+            logo.setImageResource(R.drawable.brand);
+            LinearLayout.LayoutParams dimensions = new LinearLayout.LayoutParams(dp(35), dp(35));
+            dimensions.setMarginEnd(dp(10));
+            header.addView(logo, dimensions);
+        }
+        LinearLayout identity = column();
+        if (prefs.on(HOME_TITLE)) identity.addView(label("One Browser", 19, ink, true));
+        if (prefs.on(HOME_PROFILE)) {
+            TextView name = label(profile.name, 12, muted, false);
+            name.setSingleLine(true);
+            name.setEllipsize(TextUtils.TruncateAt.END);
+            identity.addView(name);
+        }
+        header.addView(identity, new LinearLayout.LayoutParams(0, -2, 1));
         if (prefs.on(HOME_AVATAR)) {
             FrameLayout portrait = profilePortrait(profile);
             portrait.setContentDescription("Perfiles");
@@ -614,57 +633,88 @@ public final class BrowserActivity extends Activity {
             portrait.setOnClickListener(view -> showProfiles());
             addAction(header, portrait, 44);
         }
-        if (prefs.on(HOME_PROFILE) || prefs.on(HOME_AVATAR)) page.addView(header);
+        if (prefs.on(HOME_LOGO) || prefs.on(HOME_TITLE) || prefs.on(HOME_PROFILE) || prefs.on(HOME_AVATAR)) page.addView(header);
 
-        if (prefs.on(HOME_LOGO) || prefs.on(HOME_TITLE)) {
-            LinearLayout wordmark = column();
-            wordmark.setGravity(Gravity.CENTER);
-            wordmark.setPadding(0, dp(22), 0, dp(22));
-            if (prefs.on(HOME_LOGO)) {
-                ImageView logo = new ImageView(this);
-                logo.setImageResource(R.drawable.brand);
-                logo.setScaleType(ImageView.ScaleType.FIT_CENTER);
-                wordmark.addView(logo, new LinearLayout.LayoutParams(dp(63), dp(63)));
-            }
-            if (prefs.on(HOME_TITLE)) {
-                TextView name = label("One Browser", 30, ink, true);
-                name.setGravity(Gravity.CENTER);
-                name.setPadding(0, dp(8), 0, 0);
-                wordmark.addView(name);
-            }
-            page.addView(wordmark, new LinearLayout.LayoutParams(-1, -2));
+        if (prefs.on(HOME_CLOCK)) showHomeBanner(page);
+        else if (prefs.on(HOME_SEARCH)) {
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
+            params.topMargin = dp(12);
+            page.addView(searchField(false), params);
         }
-
-        if (prefs.on(HOME_SEARCH)) page.addView(searchField(false), new LinearLayout.LayoutParams(-1, -2));
         if (prefs.on(HOME_SHORTCUTS)) showShortcuts(page);
         if (prefs.on(HOME_RECENT)) showRecentPages(page);
     }
 
+    private void showHomeBanner(LinearLayout page) {
+        boolean landscape = !wallpaper.exists(profile.id) && !prefs.on(STRONG_CONTRAST);
+        FrameLayout banner = new FrameLayout(this);
+        banner.setBackground(surface(surfaceColor, 24, border));
+        banner.setClipToOutline(true);
+        if (landscape) {
+            ImageView photo = new ImageView(this);
+            photo.setImageResource(R.drawable.home_mist);
+            photo.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            photo.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            banner.addView(photo, new FrameLayout.LayoutParams(-1, -1));
+            View shade = new View(this);
+            shade.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                new int[]{0xe4181222, 0x53181322, 0xb9171420}));
+            banner.addView(shade, new FrameLayout.LayoutParams(-1, -1));
+        }
+        LinearLayout summary = column();
+        summary.setPadding(dp(15), dp(18), dp(15), dp(14));
+        TextClock date = homeClock("EEEE, d MMMM", "EEEE, d MMMM", 13, landscape ? 0xfff3e7f6 : muted);
+        summary.addView(date);
+        TextClock time = homeClock("h:mm a", "HH:mm", 45, landscape ? Color.WHITE : ink);
+        time.setTypeface(Typeface.create("sans-serif-light", Typeface.NORMAL));
+        time.setLetterSpacing(-.045f);
+        summary.addView(time);
+        if (prefs.on(HOME_SEARCH)) {
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
+            params.topMargin = dp(11);
+            summary.addView(searchField(false), params);
+        }
+        banner.addView(summary, new FrameLayout.LayoutParams(-1, -2));
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
+        params.topMargin = dp(13);
+        page.addView(banner, params);
+    }
+
+    private TextClock homeClock(String twelveHour, String twentyFourHour, int size, int color) {
+        TextClock view = new TextClock(this);
+        view.setFormat12Hour(twelveHour);
+        view.setFormat24Hour(twentyFourHour);
+        view.setTextSize(size * prefs.number(UI_TEXT) / 100f);
+        view.setTextColor(color);
+        view.setIncludeFontPadding(false);
+        return view;
+    }
+
     private void showShortcuts(LinearLayout page) {
-        TextView quickTitle = label("Accesos rápidos", 15, ink, true);
-        quickTitle.setPadding(0, dp(24), 0, dp(3));
+        TextView quickTitle = label("Accesos rápidos", 18, ink, true);
+        quickTitle.setPadding(0, dp(20), 0, dp(3));
         page.addView(quickTitle);
         int columns = prefs.number(SHORTCUT_COLUMNS);
         int amount = prefs.number(SHORTCUT_COUNT);
         for (int first = 0; first < amount; first += columns) {
             LinearLayout group = row();
             for (int i = first; i < first + columns; i++) {
-                group.addView(i < amount ? shortcut(i) : new View(this), new LinearLayout.LayoutParams(0, dp(72), 1));
+                LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, -1, 1);
+                if (i > first) params.setMarginStart(dp(7));
+                group.addView(i < amount ? shortcut(i) : new View(this), params);
             }
-            addCard(page, group, 72);
+            addCard(page, group, 76);
         }
     }
 
     private View shortcut(int index) {
         LinearLayout shortcut = column();
         shortcut.setGravity(Gravity.CENTER);
-        shortcut.setBackground(pressable(Color.TRANSPARENT, 18, 0));
+        shortcut.setBackground(pressable(surfaceColor, 15, border));
         ImageView mark = new ImageView(this);
         mark.setImageResource(ICONS[index]);
         mark.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        mark.setPadding(dp(8), dp(8), dp(8), dp(8));
-        mark.setBackground(surface(surfaceColor, 17, border));
-        shortcut.addView(mark, new LinearLayout.LayoutParams(dp(46), dp(46)));
+        shortcut.addView(mark, new LinearLayout.LayoutParams(dp(33), dp(33)));
         if (prefs.on(SHORTCUT_LABELS)) {
             TextView title = label(SHORTCUTS[index], 11, ink, false);
             title.setGravity(Gravity.CENTER);
@@ -728,8 +778,8 @@ public final class BrowserActivity extends Activity {
         layout(id);
         LinearLayout page = scroller();
         LinearLayout header = row();
-        addAction(header, button("‹", "Volver al navegador", false, this::back), 44);
-        TextView title = label(heading, 26, ink, true);
+        addAction(header, iconButton(R.drawable.nav_back, "Volver al navegador", view -> back()), 44);
+        TextView title = label(heading, 28, ink, true);
         header.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
         page.addView(header);
         if (!subtitle.isEmpty()) {

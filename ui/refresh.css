@@ -1,0 +1,206 @@
+:root {
+  --dashboard-canvas: #f5f4f3;
+  --dashboard-card: #fff;
+  --dashboard-hover: #f9f7fe;
+  --dashboard-ink: #201f25;
+  --dashboard-muted: #595666;
+  --dashboard-line: #e6e2e8;
+  --dashboard-shadow: 0 2px 6px #21192b05;
+}
+
+:root[data-theme="dark"] {
+  --dashboard-canvas: #101013;
+  --dashboard-card: #19181d;
+  --dashboard-hover: #24212b;
+  --dashboard-ink: #f5f2f8;
+  --dashboard-muted: #b7b0be;
+  --dashboard-line: #ffffff19;
+  --dashboard-shadow: none;
+}
+
+:root[data-theme="dark"][data-glass="true"][data-glass-tint="clear"] {
+  --chrome-glass: #282632;
+  --glass-ink: #faf6ff;
+  --glass-caption: #cac4d5;
+  --glass-rim: color-mix(in srgb, #f8edff calc(12% + var(--glass-refraction) * 28%), transparent);
+  --glass-glint: color-mix(in srgb, #eee5fa calc(10% + var(--glass-refraction) * 30%), transparent);
+  --chrome-selection: #ffffff20;
+}
+
+:root[data-theme="light"][data-glass="true"][data-glass-tint="clear"] {
+  --chrome-glass: #f0ecf4;
+  --glass-ink: #262230;
+  --glass-caption: #595365;
+  --glass-rim: #ffffffc9;
+  --chrome-selection: #ffffffd9;
+  --chrome-interactive: #54436914;
+}
+
+:root[data-glass="true"][data-glass-tint="clear"] body.home-mode #window-chrome {
+  background: color-mix(in srgb, var(--dashboard-canvas) 75%, var(--chrome-glass));
+}
+
+:root[data-theme="contrast"] {
+  --dashboard-canvas: #000;
+  --dashboard-card: #000;
+  --dashboard-hover: #292929;
+  --dashboard-ink: #fff;
+  --dashboard-muted: #fff;
+  --dashboard-line: #fff;
+  --dashboard-shadow: none;
+}
+
+body #window-chrome #toolbar { border-radius: 17px; }
+#window-chrome #toolbar #location { border-radius: 11px; }
+#window-chrome #tab-strip .tab-main { padding-inline: 9px; }
+#sidebar .dock-links > .side-item { border-radius: 11px; }
+
+:root[data-theme] body.home-mode:not(.work-mode) #workspace {
+  background: var(--dashboard-canvas);
+}
+
+:root[data-theme][data-glass="true"] body.home-mode:not(.work-mode) #sidebar:not(.bottom-dock #sidebar) {
+  background: color-mix(in srgb, var(--dashboard-card) 89%, var(--chrome-glass));
+  border-color: var(--dashboard-line);
+  box-shadow: var(--dashboard-shadow);
+}
+
+#desktop .home.browser-home {
+  padding: clamp(18px, 3.2vh, 37px) clamp(18px, 3.4cqi, 47px) 28px;
+  color: var(--dashboard-ink);
+}
+
+#desktop .browser-home .home-layout { width: min(100%, 1120px); max-width: none; }
+
+#desktop .browser-home .home-masthead {
+  padding: clamp(20px, 4.1cqi, 42px);
+  border: 1px solid #fff3;
+  border-radius: clamp(21px, 3cqi, 32px);
+  color: #fff;
+  background: linear-gradient(90deg, #130f19ee 0%, #16111dc9 39%, #21192a4d 76%, #100c14a6),
+    linear-gradient(color-mix(in srgb, #110d16 var(--home-shade), transparent) 0% 100%),
+    var(--wallpaper-image, none) center var(--wallpaper-position, 50%) / cover, #221b29;
+  box-shadow: 0 14px 38px #19102620;
+}
+
+#desktop .browser-home[data-align="center"] .home-masthead {
+  background: linear-gradient(95deg, #181320b8, #17111cbd 48%, #18132070),
+    linear-gradient(color-mix(in srgb, #110d16 var(--home-shade), transparent) 0% 100%),
+    var(--wallpaper-image, none) center var(--wallpaper-position, 50%) / cover, #221b29;
+}
+
+#desktop .browser-home[data-layout="focus"] .home-masthead { padding-block: clamp(29px, 7vh, 62px); }
+#desktop .browser-home[data-layout="minimal"] .home-masthead { padding-block: clamp(16px, 3.4vh, 27px); }
+
+.home-intro { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+#desktop .browser-home .home-hero-brand {
+  display: flex; align-items: center; gap: 10px; min-width: 0;
+  color: #f3ebfa; font-weight: 635; font-size: 15px; letter-spacing: -.025em; text-shadow: none;
+}
+#desktop .browser-home .home-hero-brand img { width: 31px; height: 31px; flex: none; margin: 0; }
+#desktop .browser-home .home-clock {
+  display: grid; justify-items: end; gap: 3px; margin: 0; text-align: right; text-shadow: 0 1px 5px #0f0b15;
+}
+#desktop .browser-home .clock-time {
+  color: #fff; font-size: clamp(23px, 3.25cqi, 36px); letter-spacing: -.055em; font-weight: 420; line-height: 1;
+}
+#desktop .browser-home .clock-date { color: #e9e1eb; font-size: clamp(11px, 1.3cqi, 13px); }
+#desktop .browser-home #greeting {
+  margin: clamp(15px, 2.8cqi, 28px) 0 0;
+  color: #fff; font-size: clamp(30px, 5.35cqi, 59px); font-weight: 660; line-height: 1.04;
+  letter-spacing: -.058em; text-wrap: balance; text-shadow: 0 2px 12px #100b16aa;
+}
+#desktop .browser-home #greeting .greeting-accent { color: #f0dcfb; }
+
+#desktop .browser-home .home-search {
+  width: min(100%, 690px); min-height: 54px;
+  margin-top: clamp(15px, 2.7cqi, 25px); padding: 4px 5px 4px 15px;
+  gap: 9px; border: 1px solid #fff5; border-radius: 17px;
+  color: #fff; background: #1b1523ed; box-shadow: 0 6px 18px #08060d38; backdrop-filter: none;
+}
+#desktop .browser-home .home-search:focus-within { border-color: #e3c2ff; outline: 1px solid #e3c2ff; }
+#desktop .browser-home .home-search .search-glyph { color: #e3c9f4; }
+#desktop .browser-home .home-search input { color: #fff; }
+#desktop .browser-home .home-search input::placeholder { opacity: 1; color: #d6cbdc; }
+#desktop .browser-home .home-search .control { color: #ebe2f1; }
+#desktop .browser-home .home-search .control:hover { background: #ffffff20; }
+#desktop .browser-home .search-submit {
+  width: 41px; height: 41px; border: 0; border-radius: 13px;
+  background: var(--accent-fill, #d9b8ff); color: #1b1024; box-shadow: none; transition: none;
+}
+#desktop .browser-home .search-submit:hover { filter: brightness(1.09); transform: none; }
+
+#desktop .browser-home .home-group { width: 100%; max-width: none; margin-top: clamp(21px, 3cqi, 33px); }
+#desktop .browser-home .home-group-head { margin: 0 0 11px; }
+#desktop .browser-home #shortcuts-title {
+  color: var(--dashboard-ink); font-size: clamp(17px, 2.1cqi, 22px); font-weight: 680;
+  letter-spacing: -.035em; text-transform: none; text-shadow: none;
+}
+#desktop .browser-home #shortcuts-title svg { width: 16px; height: 16px; color: var(--accent); }
+#desktop .browser-home .shortcut-tools { gap: 5px; }
+#desktop .browser-home :is(.shortcut-tools, .home-personalize) :is(.shortcut-edit, .control) {
+  min-height: 31px; padding: 4px 9px; border: 1px solid var(--dashboard-line); border-radius: 9px;
+  background: var(--dashboard-card); color: var(--dashboard-ink); box-shadow: none; white-space: nowrap;
+}
+#desktop .browser-home :is(.shortcut-tools, .home-personalize) :is(.shortcut-edit, .control):hover { background: var(--dashboard-hover); }
+
+#desktop .browser-home .shortcuts-grid { gap: clamp(7px, 1.15cqi, 13px); }
+:root:not([data-shortcut-style="icons"]) #desktop .browser-home .shortcut-tile {
+  min-height: clamp(60px, 7.5cqi, 78px); align-items: center; justify-content: flex-start; flex-direction: row;
+  gap: 10px; padding: 9px 10px; border: 1px solid var(--dashboard-line); border-radius: 16px;
+  background: var(--dashboard-card); color: var(--dashboard-ink); box-shadow: var(--dashboard-shadow); backdrop-filter: none;
+}
+:root[data-shortcut-style="compact"] #desktop .browser-home .shortcut-tile { min-height: 56px; padding: 6px 8px; }
+:root:not([data-shortcut-style="icons"]) #desktop .browser-home .shortcut-tile:hover {
+  background: var(--dashboard-hover); border-color: color-mix(in srgb, var(--accent) 42%, var(--dashboard-line));
+}
+#desktop .browser-home .shortcut-name { text-align: start; color: var(--dashboard-ink); }
+#desktop .browser-home .shortcut-icon { flex: 0 0 auto; box-shadow: none; }
+:root[data-shortcut-style="tiles"] #desktop .browser-home .shortcut-icon { width: 39px; height: 39px; border-radius: 11px; }
+
+#desktop .browser-home :is(.home-widgets, .home-recent) { width: 100%; max-width: none; }
+#desktop .browser-home .premium-widgets:not(:empty) { margin-top: 21px; gap: 11px; }
+#desktop .browser-home :is(.dashboard-card, .home-recent) {
+  color: var(--dashboard-ink); padding: 12px;
+  background: var(--dashboard-card); border-color: var(--dashboard-line);
+  border-radius: 17px; box-shadow: var(--dashboard-shadow); backdrop-filter: none;
+}
+#desktop .browser-home .dashboard-card { min-height: 115px; }
+#desktop .browser-home :is(.dashboard-card p, .home-recent small) { color: var(--dashboard-muted); }
+#desktop .browser-home .home-recent-site { background: color-mix(in srgb, var(--dashboard-canvas) 75%, var(--dashboard-card)); }
+#desktop .browser-home .home-recent-site:hover { background: var(--dashboard-hover); }
+
+#settings-content .preview-home {
+  --preview-wallpaper: var(--wallpaper-image, none);
+  background: var(--dashboard-canvas);
+  border-color: var(--dashboard-line);
+}
+#settings-content .preview-home[data-look="mist"] { --preview-wallpaper: url("mist.jpg"); }
+#settings-content .preview-chrome { background: var(--dashboard-card); color: var(--dashboard-ink); }
+#settings-content .preview-hero {
+  padding: 6px; justify-items: start; text-align: left; border-radius: 6px;
+  background: linear-gradient(90deg, #1a1424ee, #1a14244a), var(--preview-wallpaper) center / cover, #221b29;
+}
+#settings-content .preview-home[data-align="center"] .preview-hero { justify-items: center; text-align: center; }
+#settings-content .preview-hero time { margin-inline-start: auto; font-size: clamp(8px, 6cqi, 16px); }
+#settings-content .preview-location { background: #1b1523; border-color: #fff5; }
+#settings-content .preview-location svg:last-child { color: var(--accent-fill); }
+#settings-content .preview-widgets span { color: var(--accent); background: var(--dashboard-card); border-color: var(--dashboard-line); }
+
+:root[data-theme="contrast"] #desktop .browser-home .home-masthead {
+  color: #fff; background: #000; border-color: #fff; box-shadow: none;
+}
+:root[data-theme="contrast"] #desktop .browser-home .home-search { background: #000; border-color: #fff; }
+:root[data-theme="contrast"] #desktop .browser-home .search-submit { background: #ffef79; color: #000; }
+
+@container desktop (max-width: 725px) {
+  :root:not([data-shortcut-style="icons"]) #desktop .browser-home .shortcut-tile { flex-direction: column; justify-content: center; gap: 5px; }
+  #desktop .browser-home .shortcut-name { text-align: center; }
+}
+
+@container desktop (max-width: 420px) {
+  #desktop .browser-home { --home-column-limit: 3; }
+  #desktop .browser-home .home-hero-brand { font-size: 13px; }
+  #desktop .browser-home .home-hero-brand img { width: 25px; height: 25px; }
+  #desktop .browser-home .home-group-head { margin-bottom: 8px; }
+}

@@ -4,7 +4,7 @@
         <item name="android:windowBackground">#0A0A0A</item>
         <item name="android:statusBarColor">#0A0A0A</item>
         <item name="android:navigationBarColor">#0A0A0A</item>
-        <item name="android:colorAccent">#E4E4E4</item>
+        <item name="android:colorAccent">#D9C1FF</item>
     </style>
     <style name="OneLightTheme" parent="android:style/Theme.Material.Light.NoActionBar">
         <item name="android:fontFamily">sans</item>
@@ -13,6 +13,6 @@
         <item name="android:navigationBarColor">#FFFFFF</item>
         <item name="android:windowLightStatusBar">true</item>
         <item name="android:windowLightNavigationBar">true</item>
-        <item name="android:colorAccent">#252525</item>
+        <item name="android:colorAccent">#67449C</item>
     </style>
 </resources>

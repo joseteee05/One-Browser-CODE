@@ -658,16 +658,16 @@ function renderHome() {
   const displayed = editShortcuts || showAllShortcuts ? all :
     all.filter((item, index) => index < limit || !item.icon)
   const customize = '<button type="button" class="shortcut-edit" data-action="personalize">' + icon('edit') + 'Personalizar</button>'
-  const time = (settings.showClock ? '<div id="clock-time" class="clock-time" aria-label="Hora local"></div>' : '') +
-    (privateMode ? '<h1 id="greeting">Navegación privada</h1>' : settings.showGreeting ?
-      '<p id="greeting"><span id="greeting-time">Hola</span>' + (name ?
-        ', <span class="greeting-accent">' + esc(name) + '</span>' : '') + '</p>' : '') +
-    (settings.showDate ? '<div id="clock-date" class="clock-date"></div>' : '')
+  const clock = settings.showClock ? '<time id="clock-time" class="clock-time" aria-label="Hora local"></time>' : ''
+  const date = settings.showDate ? '<div id="clock-date" class="clock-date"></div>' : ''
+  const heading = privateMode ? '<h1 id="greeting">Navegación privada</h1>' : settings.showGreeting ?
+    '<h1 id="greeting"><span id="greeting-time">Hola</span>' + (name ?
+      ', <span class="greeting-accent">' + esc(name) + '</span>' : '') + '</h1>' : ''
   return '<section class="home' + (privateMode ? '' : ' browser-home') +
     '" data-private="' + privateMode + '" data-layout=' + attribute(settings.homeLayout) + ' data-align=' + attribute(settings.homeAlign) + '>' +
-    '<div class="home-layout"><div class="hero">' + (privateMode ? time :
-      '<div class="home-hero-brand"><img src="brand.png" alt=""><h1>One Browser</h1></div>' +
-      (time ? '<div class="home-clock">' + time + '</div>' : '')) +
+    '<div class="home-layout"><div class="hero' + (privateMode ? '' : ' home-masthead') + '">' + (privateMode ? clock + heading + date :
+      '<div class="home-intro"><div class="home-hero-brand"><img src="brand.png" alt=""><span>One Browser</span></div>' +
+      (clock || date ? '<div class="home-clock">' + clock + date + '</div>' : '') + '</div>' + heading) +
     '<form class="home-search" id="home-form"><span class="search-glyph">' + icon('search') + '</span>' +
     '<input name="query" id="home-query" aria-label="Dirección o búsqueda en ' + esc(state.settings.engine) +
     '" placeholder="Busca en la web o escribe una URL" autocomplete="off" maxlength="8192">' +
@@ -874,7 +874,7 @@ function appearancePreview() {
   const name = profileName()
   return '<aside class="settings-card appearance-preview"><h3>Vista previa en vivo</h3>' +
     '<div class="preview-home" data-look=' + attribute(settings.homeMood) + ' data-layout=' + attribute(settings.homeLayout) +
-    '><div class="preview-chrome"><img src="brand.png" alt=""><span>One Browser</span></div>' +
+    ' data-align=' + attribute(settings.homeAlign) + '><div class="preview-chrome"><img src="brand.png" alt=""><span>One Browser</span></div>' +
     '<div class="preview-hero">' + (settings.showClock ? '<time>' + esc(new Date().toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit' })) + '</time>' : '') +
     (settings.showGreeting ? '<strong>Hola' + (name ? ', <em>' + esc(name) + '</em>' : '') + '</strong>' : '') +
     '<div class="preview-location">' + icon('search') + '<i></i>' + icon('send') + '</div></div>' +

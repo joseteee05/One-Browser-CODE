@@ -29,6 +29,7 @@ final class BrowserOptions {
         HOME_AVATAR(Group.HOME, "Botón del perfil en Inicio", true),
         HOME_LOGO(Group.HOME, "Logo en Inicio", true),
         HOME_TITLE(Group.HOME, "Nombre del navegador en Inicio", true),
+        HOME_CLOCK(Group.HOME, "Reloj y fecha en Inicio", true),
         HOME_SEARCH(Group.HOME, "Campo de búsqueda en Inicio", true),
         HOME_SHORTCUTS(Group.HOME, "Accesos rápidos", true),
         SHORTCUT_LABELS(Group.HOME, "Nombres de los accesos rápidos", true),

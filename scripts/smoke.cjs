@@ -143,6 +143,12 @@ async function main() {
     assert.equal(await shell.eval('document.querySelectorAll(".shortcuts-grid > *").length'), 8)
     await until(() => shell.eval('document.querySelector(".toolbar-profile .profile-photo")?.naturalWidth > 0'), 'foto del perfil en la barra')
     await capture(shell, '01-inicio')
+    assert.ok(await shell.eval('document.querySelector(".home-masthead #home-query")?.getBoundingClientRect().width > 0'))
+    await action(shell, 'settings', { key: 'theme', value: 'light' })
+    await until(() => shell.eval('document.documentElement.dataset.theme === "light"'), 'tema claro del inicio')
+    await capture(shell, '07-inicio-claro')
+    await action(shell, 'settings', { key: 'theme', value: 'dark' })
+    await until(() => shell.eval('document.documentElement.dataset.theme === "dark"'), 'tema negro del inicio')
 
     if (platform === 'darwin') {
       await action(shell, 'fullscreen')
