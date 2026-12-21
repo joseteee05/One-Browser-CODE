@@ -13,4 +13,4 @@ Capturas del navegador con el nuevo Inicio y la sección de Noticias.
 | Windows | [Capturas](windows/) |
 | macOS | [Capturas](macos/) |
 | Linux | [Capturas](linux/) |
-| Android | [Capturas](android/) |
+| Android | [Capturas de 2026.0.38](../2026.0.38/android/) |

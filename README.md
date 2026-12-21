@@ -1,5 +1,6 @@
 # Descargas y capturas
 
+- [One Browser 2026.0.38 para Android](https://github.com/joseteee05/One-Browser-CODE/releases/tag/v2026.0.38) · [Capturas de Android](capturas/2026.0.38/android)
 - [One Browser 2026.0.37](https://github.com/joseteee05/One-Browser-CODE/releases/tag/v2026.0.37) · [Galería por plataforma](capturas/2026.0.37)
 - [One Browser 2026.0.31](https://github.com/joseteee05/One-Browser-CODE/releases/tag/v2026.0.31) · [20 capturas](capturas/2026.0.31)
 
