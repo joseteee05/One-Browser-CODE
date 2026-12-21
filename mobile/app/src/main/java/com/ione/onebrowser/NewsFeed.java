@@ -22,6 +22,7 @@ final class NewsFeed {
     static final String HOME = "https://news.google.com/?hl=es&gl=ES&ceid=ES:es";
     private static final String RSS = "https://news.google.com/rss?hl=es&gl=ES&ceid=ES:es";
     private static final String COVER_RSS = "https://e00-elmundo.uecdn.es/elmundo/rss/portada.xml";
+    private static final String MEDIA_RSS = "http://search.yahoo.com/mrss/";
     private static final int MAX_BYTES = 512 * 1024;
     static final long REFRESH_MS = 30 * 60 * 1000L;
     static final long RETRY_MS = 5 * 60 * 1000L;
@@ -51,6 +52,7 @@ final class NewsFeed {
     static List<Story> loadCovers() throws IOException, XmlPullParserException {
         XmlPullParser xml = Xml.newPullParser();
         xml.setFeature(XmlPullParser.FEATURE_PROCESS_DOCDECL, false);
+        xml.setFeature(XmlPullParser.FEATURE_PROCESS_NAMESPACES, true);
         xml.setInput(new ByteArrayInputStream(download(COVER_RSS, MAX_BYTES, false)), "UTF-8");
         int depth = -1;
         String title = "", link = "", image = "";
@@ -62,12 +64,12 @@ final class NewsFeed {
                     depth = xml.getDepth();
                     title = link = image = "";
                 } else if (depth >= 0 && xml.getDepth() == depth + 1) {
-                    switch (xml.getName()) {
-                        case "title": title = xml.nextText().trim(); break;
-                        case "link": link = xml.nextText().trim(); break;
-                        case "media:thumbnail":
-                        case "thumbnail": image = xml.getAttributeValue(null, "url"); break;
-                        default: break;
+                    String namespace = xml.getNamespace();
+                    if (XmlPullParser.NO_NAMESPACE.equals(namespace)) {
+                        if ("title".equals(xml.getName())) title = xml.nextText().trim();
+                        else if ("link".equals(xml.getName())) link = xml.nextText().trim();
+                    } else if (MEDIA_RSS.equals(namespace) && "thumbnail".equals(xml.getName())) {
+                        image = xml.getAttributeValue(null, "url");
                     }
                 }
             } else if (event == XmlPullParser.END_TAG && xml.getDepth() == depth) {
@@ -122,6 +124,7 @@ final class NewsFeed {
     private static List<Story> parse(InputStream input) throws XmlPullParserException, IOException {
         XmlPullParser xml = Xml.newPullParser();
         xml.setFeature(XmlPullParser.FEATURE_PROCESS_DOCDECL, false);
+        xml.setFeature(XmlPullParser.FEATURE_PROCESS_NAMESPACES, true);
         xml.setInput(input, "UTF-8");
         List<Story> stories = new ArrayList<>();
         HashSet<String> seen = new HashSet<>();

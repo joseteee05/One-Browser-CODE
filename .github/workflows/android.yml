@@ -1,10 +1,11 @@
 name: One Browser · Android
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths:
-      - '.github/workflows/android.yml'
+    inputs:
+      previous_android:
+        description: Versión de Android para probar la actualización
+        required: true
+        default: '2026.0.37'
 permissions:
   contents: write
 jobs:
@@ -17,10 +18,12 @@ jobs:
           ref: instaladores
           path: installers
       - name: Preparar los APK y el emulador
+        env:
+          PREVIOUS: ${{ inputs.previous_android }}
         run: |
           version=$(cat mobile/version.txt)
           apk="One-Browser-$version-Android.apk"
-          previous=One-Browser-2026.0.32-Android.apk
+          previous="One-Browser-$PREVIOUS-Android.apk"
           git -C installers lfs pull --include="$apk,$previous"
           test -s "installers/$apk"
           printf 'APK=%s\nPREVIOUS_APK=%s\nTAG=v%s\n' "$apk" "$previous" "$version" >> "$GITHUB_ENV"
@@ -35,7 +38,7 @@ jobs:
           profile: pixel_7
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
-          script: python3 scripts/android-visual-check.py "installers/$APK" dist/capturas "installers/$PREVIOUS_APK"
+          script: python3 scripts/android-visual-check.py "installers/$APK" dist/capturas "installers/$PREVIOUS_APK" --setup --avatar
       - uses: actions/upload-artifact@v4
         if: always()
         with:
