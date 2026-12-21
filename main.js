@@ -56,7 +56,7 @@ let macDefaultPending = false
 const weatherRefreshInterval = 30 * 60 * 1000
 const weatherRetryInterval = 5 * 60 * 1000
 let weatherRequest, weatherRetryAt = 0
-let headlines = [], coverStory = null, newsRetryAt = 0, newsPending = false
+let headlines = [], coverStories = [], newsRetryAt = 0, newsUpdatedAt = 0, newsPending = false
 const pendingLinks = []
 
 function freshStore() {
@@ -226,6 +226,12 @@ function setupVisible(ctx) {
   return !ctx.private && (ctx.setupOpen || ctx.primary && store.setupPending)
 }
 
+function visibleNews(ctx) {
+  const route = active(ctx)?.route
+  return !ctx.private && !ctx.overview && !ctx.workMode && !setupVisible(ctx) &&
+    (route === 'news' || (route === 'home' && store.settings.showNews))
+}
+
 function state(ctx) {
   const privateData = ctx.private
   return {
@@ -239,7 +245,8 @@ function state(ctx) {
     profiles: privateData ? [] : profiles.items, currentProfile: profiles.current,
     canReopen: ctx.closed.length > 0,
     weather: privateData ? null : store.weather, media: playingInBrowser(ctx),
-    news: !privateData && store.settings.showNews ? { stories: headlines, cover: coverStory, url: newsFeed.newsURL, pending: newsPending } : null,
+    news: visibleNews(ctx) ? { stories: headlines, covers: coverStories,
+      url: newsFeed.newsURL, pending: newsPending, updated: newsUpdatedAt } : null,
     events: privateData ? [] : store.events,
     credentials: privateData ? [] : store.credentials.map(({ id, origin, user }) => ({ id, origin, user })),
     extensions: privateData ? [] : store.extensions,
@@ -433,14 +440,15 @@ function refresh(ctx) {
 }
 
 async function refreshNewsIfDue() {
-  if (quitting || newsPending || Date.now() < newsRetryAt || !store?.settings.showNews ||
-      ![...windows.values()].some(ctx => !ctx.private && !ctx.overview && !ctx.workMode && !setupVisible(ctx) &&
-        active(ctx)?.route === 'home')) return
+  if (quitting || newsPending || Date.now() < newsRetryAt || !store || ![...windows.values()].some(visibleNews)) return
   newsPending = true
   try {
-    const [feed, cover] = await Promise.allSettled([newsFeed.fetchNews(net.fetch), newsFeed.fetchCoverStory(net.fetch)])
-    if (feed.status === 'fulfilled') headlines = feed.value
-    if (cover.status === 'fulfilled') coverStory = cover.value
+    const [feed, cover] = await Promise.allSettled([newsFeed.fetchNews(net.fetch), newsFeed.fetchCoverStories(net.fetch)])
+    if (feed.status === 'fulfilled') {
+      headlines = feed.value
+      newsUpdatedAt = Date.now()
+    }
+    if (cover.status === 'fulfilled') coverStories = cover.value
     newsRetryAt = Date.now() + (feed.status === 'fulfilled' && cover.status === 'fulfilled' ?
       newsFeed.refreshInterval : newsFeed.retryInterval)
   } finally {

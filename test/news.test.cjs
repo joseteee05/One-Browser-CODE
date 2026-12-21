@@ -18,6 +18,6 @@ test('descarta enlaces ajenos al RSS y limita el número de titulares', () => {
   const invalid = ['https://news.google.com.ejemplo.com/rss/articles/a',
     'https://foo@news.google.com/rss/articles/a', 'http://news.google.com/rss/articles/a',
     'https://news.google.com/other/a']
-  const valid = Array.from({ length: 5 }, (_, i) => 'https://news.google.com/rss/articles/' + i)
-  assert.deepEqual(parseNewsRSS([...invalid, ...valid].map(item).join('')).map(story => story.url), valid.slice(0, 4))
+  const valid = Array.from({ length: 18 }, (_, i) => 'https://news.google.com/rss/articles/' + i)
+  assert.deepEqual(parseNewsRSS([...invalid, ...valid].map(item).join('')).map(story => story.url), valid.slice(0, 16))
 })

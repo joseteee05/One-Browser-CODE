@@ -137,9 +137,11 @@ if args.setup:
     tap("Buscador")
     tap("Google")
     tap("Guardar y empezar")
+    locate("Dirección o búsqueda")
     locate("Accesos rápidos")
     adb("shell", "am", "force-stop", package)
     launch()
+    photo("01-inicio-negro-reinicio", "Dirección o búsqueda")
     locate("Accesos rápidos")
     tap("Menú")
     tap("Ajustes")
@@ -181,7 +183,10 @@ with local_page() as address:
     width, height = map(int, resolution.split("x"))
     adb("shell", "input", "swipe", str(width // 2), str(height * 4 // 5),
         str(width // 2), str(height // 4), "420")
-    photo("09-noticias", "Abrir Google Noticias")
+    photo("09-noticias", "Ver todas las noticias")
+    tap("Ver todas las noticias")
+    photo("10-centro-noticias", "Últimos titulares")
+    tap("Volver al navegador")
 
     tap("Pestañas")
     tap("Abrir " + address)

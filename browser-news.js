@@ -34,7 +34,7 @@ function parseNewsRSS(xml) {
     const suffix = ' - ' + source
     stories.push({ title: (title.endsWith(suffix) ? title.slice(0, -suffix.length) : title).slice(0, 360),
       source: source.slice(0, 100), url: link.href })
-    if (stories.length === 4) break
+    if (stories.length === 16) break
   }
   return stories
 }
@@ -64,8 +64,9 @@ async function fetchNews(fetch) {
   return stories
 }
 
-async function fetchCoverStory(fetch) {
+async function fetchCoverStories(fetch) {
   const xml = (await fetchBytes(fetch, coverFeed, maxBytes)).toString('utf8')
+  const candidates = []
   for (const [, item] of xml.matchAll(/<item>([\s\S]*?)<\/item>/g)) {
     const title = itemText(item, 'title')
     const link = URL.parse(itemText(item, 'link'))
@@ -74,11 +75,18 @@ async function fetchCoverStory(fetch) {
     if (!title || !link || link.origin !== 'https://www.elmundo.es' || link.username || link.password ||
         !image || image.origin !== 'https://e00-elmundo.uecdn.es' || image.username || image.password ||
         !image.pathname.startsWith('/assets/multimedia/imagenes/')) continue
-    const photo = await fetchBytes(fetch, image.href, 128 * 1024, /^image\/jpeg\b/i)
-    if (photo[0] !== 0xff || photo[1] !== 0xd8) throw new Error('Imagen de portada no válida.')
-    return { title: title.slice(0, 360), url: link.href, source: 'El Mundo', photo: 'data:image/jpeg;base64,' + photo.toString('base64') }
+    if (candidates.some(story => story.url === link.href)) continue
+    candidates.push({ title: title.slice(0, 360), url: link.href, source: 'El Mundo', image: image.href })
+    if (candidates.length === 3) break
   }
-  return null
+  const results = await Promise.allSettled(candidates.map(async ({ image, ...story }) => {
+    const photo = await fetchBytes(fetch, image, 128 * 1024, /^image\/jpeg\b/i)
+    if (photo[0] !== 0xff || photo[1] !== 0xd8) throw new Error('Imagen de portada no válida.')
+    return { ...story, photo: 'data:image/jpeg;base64,' + photo.toString('base64') }
+  }))
+  const covers = results.filter(result => result.status === 'fulfilled').map(result => result.value)
+  if (!covers.length) throw new Error('El feed no contiene fotos de portada disponibles.')
+  return covers
 }
 
-module.exports = { newsURL, fetchNews, fetchCoverStory, parseNewsRSS, refreshInterval, retryInterval }
+module.exports = { newsURL, fetchNews, fetchCoverStories, parseNewsRSS, refreshInterval, retryInterval }

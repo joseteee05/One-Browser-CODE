@@ -12,7 +12,7 @@ const engines = Object.freeze({
   Yahoo: 'https://search.yahoo.com/search?p=%s'
 })
 const localEngine = 'One Search'
-const routes = new Set(['home', 'newtab', 'bookmarks', 'history', 'reading-list',
+const routes = new Set(['home', 'newtab', 'news', 'bookmarks', 'history', 'reading-list',
   'downloads', 'spaces', 'sessions', 'settings', 'shield', 'about', 'version', 'help', 'profiles', 'passwords', 'extensions', 'clear-data', 'tasks', 'toolbox', 'widgets', 'calendar', 'search', 'updates'])
 const { defaultShortcutIds } = require('./ui/app-catalog')
 const priorShortcuts = [

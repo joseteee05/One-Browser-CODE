@@ -196,6 +196,42 @@ body #window-chrome #toolbar { border-radius: 17px; }
 .headline-cover-copy strong { font-size: clamp(14px, 1.8cqi, 19px); }
 .headline-source, .headline-status { color: var(--dashboard-muted); font-size: 13px; }
 .headline-status { margin: 8px 0; }
+.news-page {
+  width: min(100%, 1190px); margin-inline: auto; padding: clamp(16px, 3.8cqi, 42px);
+  color: var(--dashboard-ink);
+}
+.news-page-header {
+  display: flex; justify-content: space-between; align-items: end; gap: 12px;
+  padding: clamp(16px, 3cqi, 34px); margin-bottom: 24px; border: 1px solid var(--dashboard-line);
+  border-radius: 22px; background: radial-gradient(ellipse at 86% 9%,
+    color-mix(in srgb, var(--accent) 15%, var(--dashboard-card)), var(--dashboard-card) 64%);
+}
+.news-page-header h1 { margin: 3px 0 0; font-size: clamp(31px, 5cqi, 53px); letter-spacing: -.035em; }
+.news-page-header p { color: var(--dashboard-muted); margin: 0; font-size: 13px; }
+.news-page-header p::first-letter { text-transform: uppercase; }
+.news-page h2 { margin-bottom: 10px; }
+.news-cover-grid { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr); gap: 10px; }
+.news-cover-grid .headline-cover {
+  grid-template-columns: minmax(0, 36%) 1fr; min-height: 103px; margin: 0;
+}
+.news-cover-grid .headline-cover:first-child {
+  grid-row: span 2; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(135px, 17cqi) auto;
+  padding: 0;
+}
+.news-cover-grid .headline-cover:first-child .headline-cover-copy { padding: 14px; }
+.news-cover-grid .headline-cover:first-child img { object-position: center 12%; }
+.news-cover-grid .headline-cover:first-child svg {
+  background: #17141e; color: #fff; padding: 4px; width: 23px; height: 23px; border-radius: 7px;
+}
+.news-cover-grid .headline-cover:first-child strong { font-size: clamp(17px, 2.3cqi, 24px); }
+.news-cover-grid .headline-cover:not(:first-child) strong { font-size: 14px; }
+.news-page .news-latest { margin-top: 24px; }
+.news-page .news-latest .headlines { grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr)); }
+.news-page .news-latest .home-group-head { align-items: baseline; margin-bottom: 3px; }
+@container desktop (max-width: 720px) {
+  .news-cover-grid { grid-template-columns: minmax(0, 1fr); }
+  .news-cover-grid .headline-cover:first-child { grid-row: auto; }
+}
 
 #settings-content .preview-home {
   --preview-wallpaper: var(--wallpaper-image, none);

@@ -19,6 +19,7 @@ const icons = {
   star: '<path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.6l6.2-.9z"/>',
   history: '<path d="M4 10a8 8 0 1 1 2 8M4 5v5h5m3-2v5l3 2"/>',
   book: '<path d="M5 20V5a2 2 0 0 1 2-2h12v14H8a3 3 0 0 0 0 6h11m-10-8V6h7"/>',
+  news: '<rect x="3" y="5" width="18" height="14" rx="2"/><rect x="6" y="8" width="4" height="4" rx=".5"/><path d="M13 8h5m-5 4h5M6 16h12"/>',
   shield: '<path d="M12 22s7-3 7-9V6l-7-3-7 3v7c0 6 7 9 7 9z"/><path d="m9 12 2 2 4-4"/>',
   settings: '<path d="M4 7h16M4 17h16"/><circle cx="8" cy="7" r="2.5"/><circle cx="16" cy="17" r="2.5"/>',
   window: '<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 9h18"/>',
@@ -74,7 +75,7 @@ let lastNavMarkup = '', lastToolbarMarkup = '', lastTabActionsMarkup = ''
 let contextId
 const liquid = window.oneLiquid
 
-const labels = { home: 'Página de inicio', bookmarks: 'Favoritos', history: 'Historial',
+const labels = { home: 'Página de inicio', news: 'Noticias', bookmarks: 'Favoritos', history: 'Historial',
   'reading-list': 'Lista de lectura', downloads: 'Descargas', spaces: 'One Spaces', sessions: 'Sesiones guardadas',
   settings: 'Configuración', shield: 'One Shield', about: 'Acerca de One Browser',
   help: 'Ayuda', updates: 'Novedades e historial', version: 'Versión', profiles: 'Perfiles locales',
@@ -370,13 +371,14 @@ function sidebarMarkup(tab, tabs) {
     '</div>' : ''
   const options = [
     ['home', 'Inicio', 'home', 'home', '', tab.route === 'home' && !state.overview],
+    ['news', 'Noticias', 'news', 'route', 'news', local && tab.route === 'news'],
     ['spaces', 'Espacios', 'layers', 'route', 'spaces', local && tab.route === 'spaces'],
     ['library', 'Marcadores', 'star', 'library', '', local && state.library],
     ['history', 'Historial', 'history', 'route', 'history', local && tab.route === 'history'],
     ['downloads', 'Descargas', 'download', 'route', 'downloads', tab.route === 'downloads' || state.panel === 'downloads'],
     ['extensions', 'Extensiones', 'extension', 'route', 'extensions', local && tab.route === 'extensions'],
     ['settings', 'Configuración', 'settings', 'route', 'settings', local && tab.route === 'settings']
-  ].filter(([name]) => local || !['spaces', 'library', 'history', 'extensions', 'settings'].includes(name))
+  ].filter(([name]) => local || !['news', 'spaces', 'library', 'history', 'extensions', 'settings'].includes(name))
   const available = options.filter(option => option[5]).map(option => option[0])
   const choice = available.includes(sidebarChoice) ? sidebarChoice :
     ['downloads', 'library', tab.route].find(key => available.includes(key))
@@ -649,19 +651,42 @@ function calendarMarkup() {
     (events || '<div class="empty">La agenda está vacía.</div>') + '</div>'
 }
 
+function coverCard({ photo, url, title, source }, featured = false) {
+  return '<button type="button" class="headline-card headline-cover" data-action="navigate" data-value=' +
+    attribute(url) + '><img src=' + attribute(photo) + ' alt=""><span class="headline-cover-copy">' +
+    '<span class="headline-source">' + (featured ? 'Destacada · ' : '') + esc(source) + '</span><strong>' +
+    esc(title) + '</strong></span>' + icon('arrow') + '</button>'
+}
+
+function newsHeadlines(news, limit) {
+  const stories = (limit ? news.stories.slice(0, limit) : news.stories).map(({ title, source, url }) =>
+    '<button type="button" class="headline-card" data-action="navigate" data-value=' +
+    attribute(url) + '><span class="headline-source">' + esc(source) + '</span><strong>' + esc(title) + '</strong>' +
+    icon('arrow') + '</button>').join('')
+  return stories ? '<div class="headlines">' + stories + '</div>' : '<p class="headline-status">' +
+    (news.pending ? 'Cargando titulares…' : 'Los titulares no están disponibles en este momento.') + '</p>'
+}
+
 function homeNews(news) {
-  const cover = news.cover ? '<button type="button" class="headline-card headline-cover" data-action="navigate" data-value=' +
-    attribute(news.cover.url) + '><img src=' + attribute(news.cover.photo) + ' alt=""><span class="headline-cover-copy">' +
-    '<span class="headline-source">Destacada · ' + esc(news.cover.source) + '</span><strong>' +
-    esc(news.cover.title) + '</strong></span>' + icon('arrow') + '</button>' : ''
-  const stories = news.stories.map(({ title, source, url }) => '<button type="button" class="headline-card" data-action="navigate" data-value=' +
-    attribute(url) + '><span class="headline-source">' + esc(source) + '</span><strong>' +
-    esc(title) + '</strong>' + icon('arrow') + '</button>').join('')
   return '<section class="home-group home-news" aria-labelledby="news-title"><div class="home-group-head">' +
-    '<h2 id="news-title">Noticias</h2><button type="button" class="shortcut-edit" data-action="navigate" data-value=' +
-    attribute(news.url) + '>Google Noticias' + icon('arrow') + '</button></div>' + cover +
-    (stories ? '<div class="headlines">' + stories + '</div>' : '<p class="headline-status">' +
-      (news.pending ? 'Cargando titulares…' : 'Los titulares no están disponibles en este momento.') + '</p>') + '</section>'
+    '<h2 id="news-title">Noticias</h2><button type="button" class="shortcut-edit" data-action="route" data-value="news">' +
+    'Ver todas' + icon('forward') + '</button></div>' + (news.covers[0] ? coverCard(news.covers[0], true) : '') +
+    newsHeadlines(news, 4) + '</section>'
+}
+
+function newsPage() {
+  const news = state.news
+  const date = new Intl.DateTimeFormat('es', { dateStyle: 'full' }).format(new Date())
+  return '<section class="news-page home-news" aria-labelledby="news-page-title">' +
+    '<header class="news-page-header"><div><p>' + esc(date) + '</p><h1 id="news-page-title">Noticias</h1></div>' +
+    (news ? textButton('Google Noticias ↗', 'navigate', news.url) : '') + '</header>' +
+    (news ? (news.covers.length ? '<section><h2>En portada</h2><div class="news-cover-grid">' +
+      news.covers.map((story, index) => coverCard(story, index === 0)).join('') + '</div></section>' : '') +
+      '<section class="news-latest"><div class="home-group-head"><h2>Últimos titulares</h2>' +
+      (news.updated ? '<span class="headline-source">Actualizado a las ' + esc(new Date(news.updated)
+        .toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit' })) + '</span>' : '') +
+      '</div>' + newsHeadlines(news) + '</section>' :
+      '<p class="headline-status">Abre Noticias desde una ventana normal.</p>') + '</section>'
 }
 
 function renderHome() {
@@ -778,6 +803,7 @@ function routeMarkup(route) {
       (rows || '<div class="empty">No hay elementos que mostrar.</div>') + '</div>'
   }
   if (route === 'downloads') return premiumDownloads()
+  if (route === 'news') return newsPage()
   if (route === 'spaces') body = spacesMarkup()
   if (route === 'sessions') body = sessionMarkup()
   if (route === 'settings') return settingsMarkup()
@@ -1251,7 +1277,8 @@ function browserMenu(tab, selectedSection = '') {
     button('Aumentar zoom', 'plus', 'zoom', '1', web ? '' : 'disabled') +
     button('Pantalla completa', 'expand', 'fullscreen') + '</div>'
   return '<div class="menu-profile">' + profileItem + '</div>' +
-    group(entry('One Search', 'search', 'one-search') + route('Contraseñas y autocompletar', 'lock', 'passwords', !local) +
+    group(entry('One Search', 'search', 'one-search') + route('Noticias', 'news', 'news', !local) +
+      route('Contraseñas y autocompletar', 'lock', 'passwords', !local) +
       entry('Rellenar credencial de este sitio', 'key', 'vault-fill', '', !local || !web ||
         !state.credentials.some(entry => tab.url.startsWith(entry.origin + '/'))) +
       route('Historial', 'history', 'history', !local) +

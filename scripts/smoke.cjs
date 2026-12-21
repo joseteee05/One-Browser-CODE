@@ -161,6 +161,12 @@ async function main() {
     await until(() => shell.eval('document.querySelector("#news-title") === null'), 'ocultar noticias en Inicio')
     await action(shell, 'settings', { key: 'showNews', value: true })
     await until(() => shell.eval('!!document.querySelector("#news-title")'), 'volver a mostrar noticias')
+    await shell.eval('document.querySelector(".home-news [data-value=news]").click()')
+    await until(() => shell.eval('document.querySelector("#news-page-title")?.textContent === "Noticias"'), 'página de noticias')
+    await until(() => shell.eval('!state.news?.pending'), 'titulares de la página de noticias')
+    await capture(shell, '10-centro-noticias')
+    await action(shell, 'home')
+    await until(() => shell.eval('!!document.querySelector("#home-query")'), 'volver al Inicio')
 
     if (platform === 'darwin') {
       await action(shell, 'fullscreen')

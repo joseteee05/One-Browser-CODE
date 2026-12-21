@@ -13,19 +13,30 @@ import android.content.SharedPreferences;
 import android.content.pm.PackageInfo;
 import android.database.Cursor;
 import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.Outline;
+import android.graphics.Rect;
+import android.graphics.RectF;
 import android.graphics.Typeface;
+import android.graphics.drawable.BitmapDrawable;
+import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.LayerDrawable;
 import android.graphics.drawable.RippleDrawable;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Environment;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.SystemClock;
 import android.text.InputType;
 import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.View;
+import android.view.ViewOutlineProvider;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.view.inputmethod.EditorInfo;
@@ -105,10 +116,18 @@ public final class BrowserActivity extends Activity {
     private final ExecutorService imageIo = Executors.newSingleThreadExecutor();
     private final ExecutorService newsIo = Executors.newFixedThreadPool(2);
     private List<NewsFeed.Story> headlines = new ArrayList<>();
-    private NewsFeed.Story coverStory;
+    private List<NewsFeed.Story> coverStories = new ArrayList<>();
     private LinearLayout homeNewsItems;
     private long newsRetryAt, coverRetryAt;
     private boolean newsPending, coverPending;
+    private final Handler newsClock = new Handler(Looper.getMainLooper());
+    private final Runnable newsTick = new Runnable() {
+        @Override public void run() {
+            refreshHomeNews();
+            refreshNewsCover();
+            newsClock.postDelayed(this, 60000);
+        }
+    };
     private String imageProfile;
     private MobileData.Profile profile;
     private final ArrayList<Tab> tabs = new ArrayList<>();
@@ -148,6 +167,7 @@ public final class BrowserActivity extends Activity {
         } else {
             if (state != null && "settings".equals(state.getString("screen"))) showSettings();
             else if (state != null && "profiles".equals(state.getString("screen"))) showProfiles();
+            else if (state != null && "news".equals(state.getString("screen"))) showNews();
             else showBrowser();
             if (state == null) openIntent(getIntent());
         }
@@ -477,6 +497,10 @@ public final class BrowserActivity extends Activity {
     }
 
     private void navigate(String value) {
+        if ("one://news".equalsIgnoreCase(value.trim()) || "one://news/".equalsIgnoreCase(value.trim())) {
+            showNews();
+            return;
+        }
         Uri uri = Uri.parse(value);
         if (uri.getScheme() == null && !value.contains(" ") && (value.contains(".") || value.startsWith("localhost"))) {
             uri = Uri.parse("https://" + value);
@@ -658,28 +682,16 @@ public final class BrowserActivity extends Activity {
 
     private void showHomeBanner(LinearLayout page) {
         boolean landscape = !wallpaper.exists(profile.id) && !prefs.on(STRONG_CONTRAST);
-        FrameLayout banner = new FrameLayout(this);
-        banner.setBackground(surface(surfaceColor, 24, border));
-        banner.setClipToOutline(true);
-        if (landscape) {
-            ImageView photo = new ImageView(this) {
-                @Override protected void onMeasure(int widthSpec, int heightSpec) {
-                    // The landscape fills the banner once its text and search field have been measured.
-                    int height = MeasureSpec.getMode(heightSpec) == MeasureSpec.EXACTLY ? heightSpec :
-                        MeasureSpec.makeMeasureSpec(0, MeasureSpec.EXACTLY);
-                    super.onMeasure(widthSpec, height);
-                }
-            };
-            photo.setImageResource(R.drawable.home_mist);
-            photo.setScaleType(ImageView.ScaleType.CENTER_CROP);
-            photo.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-            banner.addView(photo, new FrameLayout.LayoutParams(-1, -1));
-            View shade = new View(this);
-            shade.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                new int[]{0xe4181222, 0x53181322, 0xb9171420}));
-            banner.addView(shade, new FrameLayout.LayoutParams(-1, -1));
-        }
         LinearLayout summary = column();
+        if (landscape) {
+            summary.setBackground(homeLandscape());
+            summary.setOutlineProvider(new ViewOutlineProvider() {
+                @Override public void getOutline(View view, Outline outline) {
+                    outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), dp(24));
+                }
+            });
+            summary.setClipToOutline(true);
+        } else summary.setBackground(surface(surfaceColor, 24, border));
         summary.setPadding(dp(15), dp(18), dp(15), dp(14));
         TextClock date = homeClock("EEEE, d MMMM", "EEEE, d MMMM", 13, landscape ? 0xfff3e7f6 : muted);
         summary.addView(date);
@@ -692,10 +704,33 @@ public final class BrowserActivity extends Activity {
             params.topMargin = dp(11);
             summary.addView(searchField(false), params);
         }
-        banner.addView(summary, new FrameLayout.LayoutParams(-1, -2));
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
         params.topMargin = dp(13);
-        page.addView(banner, params);
+        page.addView(summary, params);
+    }
+
+    private Drawable homeLandscape() {
+        Bitmap mist = BitmapFactory.decodeResource(getResources(), R.drawable.home_mist);
+        BitmapDrawable photo = new BitmapDrawable(getResources(), mist) {
+            private final RectF crop = new RectF();
+            @Override public int getIntrinsicWidth() { return -1; }
+            @Override public int getIntrinsicHeight() { return -1; }
+            @Override protected void onBoundsChange(Rect bounds) {
+                super.onBoundsChange(bounds);
+                float scale = Math.max(bounds.width() / (float) mist.getWidth(), bounds.height() / (float) mist.getHeight());
+                float halfWidth = mist.getWidth() * scale / 2;
+                float halfHeight = mist.getHeight() * scale / 2;
+                crop.set(bounds.exactCenterX() - halfWidth, bounds.exactCenterY() - halfHeight,
+                    bounds.exactCenterX() + halfWidth, bounds.exactCenterY() + halfHeight);
+            }
+            @Override public void draw(Canvas canvas) {
+                canvas.drawBitmap(mist, null, crop, getPaint());
+            }
+        };
+        photo.setFilterBitmap(true);
+        GradientDrawable shade = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+            new int[]{0xe4181222, 0x53181322, 0xb9171420});
+        return new LayerDrawable(new Drawable[]{photo, shade});
     }
 
     private TextClock homeClock(String twelveHour, String twentyFourHour, int size, int color) {
@@ -712,10 +747,21 @@ public final class BrowserActivity extends Activity {
         LinearLayout header = row();
         header.setPadding(0, dp(18), 0, 0);
         header.addView(label("Noticias", 18, ink, true), new LinearLayout.LayoutParams(0, -2, 1));
-        Button source = button("Google Noticias ↗", "Abrir Google Noticias", false, () -> open(NewsFeed.HOME, false));
+        Button source = button("Ver todas ›", "Ver todas las noticias", false, this::showNews);
         source.setTextSize(13 * prefs.number(UI_TEXT) / 100f);
         header.addView(source, new LinearLayout.LayoutParams(-2, dp(42)));
         page.addView(header);
+        addNewsItems(page);
+    }
+
+    private void showNews() {
+        LinearLayout page = page("news", "Noticias", "Portada y últimos titulares");
+        Button source = button("Google Noticias ↗", "Abrir Google Noticias", false, () -> open(NewsFeed.HOME, false));
+        addCard(page, source, 45);
+        addNewsItems(page);
+    }
+
+    private void addNewsItems(LinearLayout page) {
         homeNewsItems = column();
         page.addView(homeNewsItems);
         refreshHomeNews();
@@ -727,15 +773,15 @@ public final class BrowserActivity extends Activity {
         if (homeNewsItems == null || coverPending || SystemClock.elapsedRealtime() < coverRetryAt) return;
         coverPending = true;
         newsIo.execute(() -> {
-            NewsFeed.Story updated;
-            try { updated = NewsFeed.loadCover(); }
+            List<NewsFeed.Story> updated;
+            try { updated = NewsFeed.loadCovers(); }
             catch (IOException | XmlPullParserException unavailable) { updated = null; }
-            NewsFeed.Story result = updated;
+            List<NewsFeed.Story> result = updated;
             runOnUiThread(() -> {
                 if (isDestroyed()) return;
                 coverPending = false;
                 coverRetryAt = SystemClock.elapsedRealtime() + (result == null ? NewsFeed.RETRY_MS : NewsFeed.REFRESH_MS);
-                if (result != null) coverStory = result;
+                if (result != null) coverStories = result;
                 renderNewsItems();
             });
         });
@@ -762,7 +808,14 @@ public final class BrowserActivity extends Activity {
     private void renderNewsItems() {
         if (homeNewsItems == null) return;
         homeNewsItems.removeAllViews();
-        if (coverStory != null) showStory(coverStory);
+        boolean full = "news".equals(screen);
+        if (!coverStories.isEmpty()) {
+            if (full) newsHeading("En portada");
+            for (int i = 0; i < (full ? coverStories.size() : 1); i++) {
+                showStory(coverStories.get(i), full && i == 0);
+            }
+        }
+        if (full) newsHeading("Últimos titulares");
         if (headlines.isEmpty()) {
             TextView status = label(newsPending ? "Cargando titulares…" : "Los titulares no están disponibles en este momento.",
                 13, muted, false);
@@ -770,11 +823,19 @@ public final class BrowserActivity extends Activity {
             homeNewsItems.addView(status);
             return;
         }
-        for (NewsFeed.Story story : headlines) showStory(story);
+        for (int i = 0; i < (full ? headlines.size() : Math.min(4, headlines.size())); i++) {
+            showStory(headlines.get(i), false);
+        }
     }
 
-    private void showStory(NewsFeed.Story story) {
-        LinearLayout card = row();
+    private void newsHeading(String title) {
+        TextView heading = label(title, 18, ink, true);
+        heading.setPadding(0, dp(18), 0, 0);
+        homeNewsItems.addView(heading);
+    }
+
+    private void showStory(NewsFeed.Story story, boolean fullWidthPhoto) {
+        LinearLayout card = fullWidthPhoto ? column() : row();
         card.setBackground(pressable(surfaceColor, 14, border));
         card.setClipToOutline(true);
         if (story.photo != null) {
@@ -782,13 +843,13 @@ public final class BrowserActivity extends Activity {
             image.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
             image.setScaleType(ImageView.ScaleType.CENTER_CROP);
             image.setImageBitmap(story.photo);
-            card.addView(image, new LinearLayout.LayoutParams(dp(96), dp(106)));
+            card.addView(image, new LinearLayout.LayoutParams(fullWidthPhoto ? -1 : dp(96), dp(fullWidthPhoto ? 145 : 106)));
         }
         LinearLayout copy = column();
         copy.setPadding(dp(13), dp(10), dp(13), dp(11));
         copy.addView(label(story.photo == null ? story.source : "Destacada · " + story.source, 12, muted, false));
         copy.addView(label(story.title, 15, ink, true));
-        card.addView(copy, new LinearLayout.LayoutParams(0, -2, 1));
+        card.addView(copy, fullWidthPhoto ? new LinearLayout.LayoutParams(-1, -2) : new LinearLayout.LayoutParams(0, -2, 1));
         card.setFocusable(true);
         card.setOnClickListener(view -> open(story.url, false));
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
@@ -1027,6 +1088,7 @@ public final class BrowserActivity extends Activity {
     private void menu(View anchor) {
         PopupMenu options = new PopupMenu(this, anchor, Gravity.END);
         options.getMenu().add("Nueva pestaña").setOnMenuItemClickListener(item -> { newTab(); return true; });
+        options.getMenu().add("Noticias").setOnMenuItemClickListener(item -> { showNews(); return true; });
         if (!prefs.on(HOME_SEARCH) && tabs.get(selected).url.isEmpty()) {
             options.getMenu().add("Buscar").setOnMenuItemClickListener(item -> {
                 EditText query = new EditText(this);
@@ -1551,6 +1613,16 @@ public final class BrowserActivity extends Activity {
     private String initial(String name) { return name.substring(0, 1).toUpperCase(Locale.ROOT); }
 
     private void note(String text) { Toast.makeText(this, text, Toast.LENGTH_SHORT).show(); }
+
+    @Override protected void onStart() {
+        super.onStart();
+        newsClock.post(newsTick);
+    }
+
+    @Override protected void onStop() {
+        newsClock.removeCallbacks(newsTick);
+        super.onStop();
+    }
 
     @Override protected void onDestroy() {
         for (Tab tab : tabs) removeWeb(tab);

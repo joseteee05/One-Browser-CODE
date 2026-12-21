@@ -48,12 +48,14 @@ final class NewsFeed {
         return parse(new ByteArrayInputStream(download(RSS, MAX_BYTES, false)));
     }
 
-    static Story loadCover() throws IOException, XmlPullParserException {
+    static List<Story> loadCovers() throws IOException, XmlPullParserException {
         XmlPullParser xml = Xml.newPullParser();
         xml.setFeature(XmlPullParser.FEATURE_PROCESS_DOCDECL, false);
         xml.setInput(new ByteArrayInputStream(download(COVER_RSS, MAX_BYTES, false)), "UTF-8");
         int depth = -1;
         String title = "", link = "", image = "";
+        List<Story> covers = new ArrayList<>();
+        HashSet<String> seen = new HashSet<>();
         for (int event = xml.next(); event != XmlPullParser.END_DOCUMENT; event = xml.next()) {
             if (event == XmlPullParser.START_TAG) {
                 if (depth < 0 && "item".equals(xml.getName())) {
@@ -71,17 +73,25 @@ final class NewsFeed {
             } else if (event == XmlPullParser.END_TAG && xml.getDepth() == depth) {
                 depth = -1;
                 if (title.isEmpty() || !publicLink(link, "www.elmundo.es", "/") ||
-                        !publicLink(image, "e00-elmundo.uecdn.es", "/assets/multimedia/imagenes/")) continue;
-                byte[] bytes = download(image, 128 * 1024, true);
-                BitmapFactory.Options size = new BitmapFactory.Options();
-                size.inJustDecodeBounds = true;
-                BitmapFactory.decodeByteArray(bytes, 0, bytes.length, size);
-                if (size.outWidth <= 0 || size.outHeight <= 0 || (long) size.outWidth * size.outHeight > 1600000) continue;
-                Bitmap bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
-                if (bitmap != null) return new Story(title, "El Mundo", link, bitmap);
+                        !publicLink(image, "e00-elmundo.uecdn.es", "/assets/multimedia/imagenes/") || !seen.add(link)) continue;
+                try {
+                    Bitmap bitmap = coverPhoto(image);
+                    if (bitmap != null) covers.add(new Story(title, "El Mundo", link, bitmap));
+                } catch (IOException unavailable) { /* Another item can provide the cover. */ }
+                if (seen.size() == 3) break;
             }
         }
-        return null;
+        if (covers.isEmpty()) throw new IOException("Feed sin fotos de portada");
+        return covers;
+    }
+
+    private static Bitmap coverPhoto(String image) throws IOException {
+        byte[] bytes = download(image, 128 * 1024, true);
+        BitmapFactory.Options size = new BitmapFactory.Options();
+        size.inJustDecodeBounds = true;
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.length, size);
+        if (size.outWidth <= 0 || size.outHeight <= 0 || (long) size.outWidth * size.outHeight > 1600000) return null;
+        return BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
     }
 
     private static byte[] download(String url, int limit, boolean jpeg) throws IOException {
@@ -136,7 +146,7 @@ final class NewsFeed {
                 String suffix = " - " + source;
                 if (title.endsWith(suffix)) title = title.substring(0, title.length() - suffix.length());
                 stories.add(new Story(title, source, url));
-                if (stories.size() == 4) return stories;
+                if (stories.size() == 16) return stories;
             }
         }
         if (stories.isEmpty()) throw new IOException("Feed sin titulares");
